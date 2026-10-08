@@ -3,6 +3,12 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import CategoryGrid from "@/components/category/CategoryGrid";
 import { prisma, hasDatabase } from "@/lib/prisma";
+import {
+  buildHreflangAlternates,
+  buildCollectionJsonLd,
+  buildBreadcrumbJsonLd,
+  SITE_NAME,
+} from "@/lib/seo";
 
 /** Database-backed pages must render on demand, never prerender at build. */
 export const dynamic = "force-dynamic";
@@ -99,13 +105,26 @@ export async function generateMetadata({
 }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
   const title = formatTitle(slug);
+  const path = `/category/${slug}`;
+  const description = `Shop ${title} at ${SITE_NAME} — hand-picked luxury bags, shoes, and accessories with complimentary shipping and 30-day returns. Available in the US, Canada, Switzerland, Philippines, Australia, Hungary & Poland.`;
+
   return {
     title,
-    description: `Shop ${title} at COACH 1 — hand-picked luxury bags, shoes, and accessories with complimentary shipping and 30-day returns.`,
-    alternates: { canonical: `/category/${slug}` },
+    description,
+    alternates: {
+      canonical: path,
+      languages: buildHreflangAlternates(path),
+    },
     openGraph: {
-      title: `${title} | COACH 1`,
-      description: `Shop ${title} at COACH 1.`,
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      url: path,
+      type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | ${SITE_NAME}`,
+      description,
     },
   };
 }
@@ -136,7 +155,28 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     subcategory: product.subcategory,
   }));
 
+  const path = `/category/${slug}`;
+  const collectionJsonLd = buildCollectionJsonLd({
+    name: categoryTitle,
+    description: `Shop ${categoryTitle} at ${SITE_NAME} — hand-picked luxury pieces.`,
+    path,
+    productCount: products.length,
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: categoryTitle, path },
+  ]);
+
   return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
     <div className="bg-white">
       {/* Editorial category header */}
       <header className="text-center px-6 pt-14 lg:pt-20 pb-10 lg:pb-14">
@@ -178,5 +218,6 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
         )}
       </div>
     </div>
+    </>
   );
 }

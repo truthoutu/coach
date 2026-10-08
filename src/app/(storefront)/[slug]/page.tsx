@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { Mail, Phone, MapPin, CheckCircle, HelpCircle } from "lucide-react";
 import FeedbackForm from "@/components/info/FeedbackForm";
 import ContactLinks from "@/components/layout/ContactLinks";
+import { buildHreflangAlternates } from "@/lib/seo";
 
 interface InfoPageProps {
   params: Promise<{
@@ -214,10 +215,14 @@ export async function generateMetadata({
   const { slug } = await params;
   const pageData = INFO_PAGES_DATA[slug];
   if (!pageData) return {};
+  const path = `/${slug}`;
   return {
     title: pageData.title,
     description: pageData.subtitle,
-    alternates: { canonical: `/${slug}` },
+    alternates: {
+      canonical: path,
+      languages: buildHreflangAlternates(path),
+    },
   };
 }
 

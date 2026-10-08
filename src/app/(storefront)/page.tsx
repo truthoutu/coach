@@ -1,9 +1,26 @@
+import type { Metadata } from "next";
 import Hero from "@/components/home/Hero";
 import CampaignGrid from "@/components/home/CampaignGrid";
 import ProductCarousel from "@/components/home/ProductCarousel";
 import EditorialSection from "@/components/home/EditorialSection";
 import ServiceSection from "@/components/home/ServiceSection";
 import NewsletterBand from "@/components/home/NewsletterBand";
+import {
+  SITE_NAME,
+  SITE_DESCRIPTION,
+  buildHreflangAlternates,
+} from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: `${SITE_NAME} — Luxury Bags, Shoes & Accessories`,
+  },
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+    languages: buildHreflangAlternates("/"),
+  },
+};
 
 /**
  * Homepage: editorial hero → new-arrivals carousel → campaign tiles →

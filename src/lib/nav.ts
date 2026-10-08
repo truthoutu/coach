@@ -65,14 +65,15 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Discover", href: "/category/season-edit" },
 ];
 
+/** Target markets for pure-English geo SEO (US, CA, CH, PH, AU, HU, PL). */
 export const LOCALES = [
-  { code: "US", label: "United States (USD $)", flag: "🇺🇸" },
-  { code: "GB", label: "United Kingdom (GBP £)", flag: "🇬🇧" },
-  { code: "CA", label: "Canada (CAD $)", flag: "🇨🇦" },
-  { code: "AU", label: "Australia (AUD $)", flag: "🇦🇺" },
-  { code: "FR", label: "France (EUR €)", flag: "🇫🇷" },
-  { code: "DE", label: "Germany (EUR €)", flag: "🇩🇪" },
-  { code: "AE", label: "UAE (AED د.إ)", flag: "🇦🇪" },
+  { code: "US", label: "United States (USD $)", flag: "🇺🇸", currency: "USD" },
+  { code: "CA", label: "Canada (CAD $)", flag: "🇨🇦", currency: "CAD" },
+  { code: "CH", label: "Switzerland (CHF Fr.)", flag: "🇨🇭", currency: "CHF" },
+  { code: "PH", label: "Philippines (PHP ₱)", flag: "🇵🇭", currency: "PHP" },
+  { code: "AU", label: "Australia (AUD $)", flag: "🇦🇺", currency: "AUD" },
+  { code: "HU", label: "Hungary (HUF Ft)", flag: "🇭🇺", currency: "HUF" },
+  { code: "PL", label: "Poland (PLN zł)", flag: "🇵🇱", currency: "PLN" },
 ];
 
 export const WISHLIST_EVENT = "coach1:wishlist-updated";

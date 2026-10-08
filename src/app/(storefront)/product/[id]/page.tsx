@@ -6,6 +6,12 @@ import ProductDetailClient from "@/components/product/ProductDetailClient";
 import ProductCarousel from "@/components/home/ProductCarousel";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { formatPrice } from "@/lib/money";
+import {
+  buildHreflangAlternates,
+  buildProductJsonLd,
+  buildBreadcrumbJsonLd,
+  SITE_NAME,
+} from "@/lib/seo";
 
 /** Database-backed page: render on demand so builds never need a database. */
 export const dynamic = "force-dynamic";
@@ -39,17 +45,32 @@ export async function generateMetadata({
 
   const description =
     product.description ??
-    `Shop ${product.name} at COACH 1 — hand-picked luxury with complimentary shipping and 30-day returns.`;
+    `Shop ${product.name} at ${SITE_NAME} — hand-picked luxury with complimentary shipping and 30-day returns. Ships to the US, Canada, Switzerland, Philippines, Australia, Hungary & Poland.`;
+
+  const path = `/product/${product.id}`;
 
   return {
     title: product.name,
     description,
-    alternates: { canonical: `/product/${product.id}` },
+    alternates: {
+      canonical: path,
+      languages: buildHreflangAlternates(path),
+    },
     openGraph: {
-      title: `${product.name} | COACH 1`,
+      title: `${product.name} | ${SITE_NAME}`,
       description,
-      images: product.images.length > 0 ? [{ url: product.images[0] }] : undefined,
+      images:
+        product.images.length > 0
+          ? [{ url: product.images[0], alt: product.name }]
+          : undefined,
       type: "website",
+      url: path,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} | ${SITE_NAME}`,
+      description,
+      images: product.images.length > 0 ? [product.images[0]] : undefined,
     },
   };
 }
@@ -103,30 +124,40 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
   }));
 
   // Structured data for search engines
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
+  const productJsonLd = buildProductJsonLd({
+    id: product.id,
     name: product.name,
-    description: product.description ?? undefined,
-    sku: product.sku ?? undefined,
+    description: product.description,
+    sku: product.sku,
     category: product.category,
-    image: product.images.length > 0 ? product.images : undefined,
-    offers: {
-      "@type": "Offer",
-      price: product.price.toNumber(),
-      priceCurrency: product.currency,
-      availability:
-        product.inventory > 0
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
+    images: product.images,
+    price: product.price.toNumber(),
+    currency: product.currency,
+    inventory: product.inventory,
+    compareAtPrice: product.compareAtPrice
+      ? product.compareAtPrice.toNumber()
+      : null,
+    slug: product.slug,
+  });
+
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    {
+      name: product.category,
+      path: `/category/${product.category.toLowerCase()}`,
     },
-  };
+    { name: product.name, path: `/product/${product.id}` },
+  ]);
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
       <div className="bg-white">
