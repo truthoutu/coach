@@ -5,7 +5,7 @@
 
 export const SITE_NAME = "COACH 1";
 export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://coach-truthout.vercel.app";
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.worldcoach.online";
 export const SITE_IMAGE = `${SITE_URL}/og-image.png`;
 export const SITE_DESCRIPTION =
   "COACH 1 is an independent online boutique for hand-picked luxury bags, shoes, and accessories. Complimentary express shipping and 30-day returns on every order.";
