@@ -260,6 +260,18 @@ open rows are left behind.
   `Can't reach database server`. Flushing the DNS cache restored both. If it comes
   back, point the adapter at 1.1.1.1 rather than chasing the bots: a dead pooler
   endpoint and a dead Jina were the same stale cache.
+- **The cause was an iPhone personal hotspot.** The active adapter (`Wi-Fi` →
+  gateway `172.20.10.1`) is an iOS hotspot, whose DNS proxy intermittently answers
+  AAAA-only while the hotspot carries no IPv6 route. That produced *both* symptoms
+  — and a `flushdns` only held for minutes. Permanent fix on this box:
+
+  ```powershell
+  Set-DnsClientServerAddress -InterfaceAlias 'Wi-Fi' -ServerAddresses 1.1.1.1,8.8.8.8
+  Clear-DnsClientCache
+  ```
+
+  Undo with `Set-DnsClientServerAddress -InterfaceAlias 'Wi-Fi' -ResetServerAddresses`.
+  Both Neon endpoints and `r.jina.ai` return A records immediately after this.
 - **coach.com answers 403 to plain `fetch`** (Akamai). `lib/fetch.ts` is for
   sitemaps and robots.txt; product pages go through `lib/browser.ts`.
 - **Cloudinary must use real API key/secret** (signed uploads), not the unsigned
