@@ -24,14 +24,14 @@ const EASE = [0.32, 0.72, 0, 1] as const;
  * storefront's storytelling style.
  */
 export default function Hero({
-  imageSrc = "/hero-season-ahead.jpg",
-  eyebrow = "Autumn Collection",
-  title = "The Season Ahead",
-  subtitle = "New arrivals crafted to carry you through every day, wherever it leads.",
-  ctaText = "Shop New Arrivals",
-  ctaLink = "/category/new-arrivals",
-  secondaryCtaText = "Explore the Collection",
-  secondaryCtaLink = "/category/women",
+  imageSrc = "/hero-gift-bags.jpg",
+  eyebrow = "",
+  title = "Gift our greatest.",
+  subtitle = "Presents they'll love, all in one place.",
+  ctaText = "Shop Bags",
+  ctaLink = "/category/women-bags",
+  secondaryCtaText = "Shop Gifts",
+  secondaryCtaLink = "/category/gifts",
 }: HeroProps) {
   return (
     <section className="relative w-full h-[82vh] min-h-[560px] lg:h-[88vh] overflow-hidden bg-canvas">

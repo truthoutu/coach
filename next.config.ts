@@ -14,6 +14,20 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "images.unsplash.com",
       },
+      // Product artwork imported by the writer is hot-linked from Coach's Adobe
+      // Scene7 CDN (`coach.scene7.com/is/image/…`) when Cloudinary is not
+      // configured. `next/image` refuses any host missing from this list, so
+      // without these two every category page holding an imported product
+      // rendered a 400 from /_next/image (the JSON catalogue was fine; only the
+      // pictures were broken).
+      {
+        protocol: "https",
+        hostname: "coach.scene7.com",
+      },
+      {
+        protocol: "https",
+        hostname: "**.scene7.com",
+      },
     ],
     // cap decoded image size for any oversized uploads/assets so the image
     // pipeline cannot OOM the build on large project assets.
