@@ -283,24 +283,24 @@ export async function runWarden() {
       return;
     }
 
-    // Rate-limit to avoid hammering Coach
-    const limiter = limit(2, 1000); // 2 concurrent, 1s apart
-
-    for (const product of products) {
-      await limiter(async () => {
-        try {
-          await reCheckProduct(log, product);
-        } catch (error) {
-          log.error("re-check failed", {
-            productId: product.id,
-            error: (error as Error).message,
-          });
-          log.counters.errors += 1;
-        }
-      });
-    }
-
-    await limiter.flush();
+    // Rate-limit to avoid hammering Coach: two in flight, then wait a second.
+    await limit(products, 2, async (product) => {
+      try {
+        await reCheckProduct(log, {
+          ...product,
+          // Prisma hands back Decimal; the checker works in plain numbers.
+          price: Number(product.price),
+          marketPrice: product.marketPrice === null ? null : Number(product.marketPrice),
+        });
+      } catch (error) {
+        log.error("re-check failed", {
+          productId: product.id,
+          error: (error as Error).message,
+        });
+        log.counters.errors += 1;
+      }
+      await sleep(1000);
+    });
 
     log.info("warden complete", {
       checked: log.counters.checked,

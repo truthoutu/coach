@@ -14,6 +14,9 @@ export const dynamic = "force-dynamic";
 
 const LIVE_STATUS = ["ACTIVE", "LIVE"] as const;
 
+/** Only approved reviews are public — this is what the JSON-LD may count. */
+const PUBLIC_STATUS = "APPROVED";
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -41,11 +44,20 @@ export async function POST(request: Request) {
     if (!product) return NextResponse.json({ error: "product not found" }, { status: 404 });
 
     const review = await prisma.review.create({
-      data: { productId: product.id, author, rating, body: text, published: true },
+      data: {
+        productId: product.id,
+        author,
+        rating,
+        body: text,
+        // Submitted on the product page, so it starts life approved; an admin
+        // can still reject it from /api/admin/reviews later.
+        status: PUBLIC_STATUS,
+        publishedAt: new Date(),
+      },
     });
 
     const summary = await prisma.review.aggregate({
-      where: { productId: product.id, published: true },
+      where: { productId: product.id, status: PUBLIC_STATUS },
       _avg: { rating: true },
       _count: { _all: true },
     });
@@ -75,7 +87,7 @@ export async function GET(request: Request) {
     if (!hasDatabase()) return NextResponse.json({ reviews: [] });
 
     const reviews = await prisma.review.findMany({
-      where: { productId, published: true },
+      where: { productId, status: PUBLIC_STATUS },
       orderBy: { createdAt: "desc" },
       take: 50,
       select: { id: true, author: true, rating: true, body: true, createdAt: true },

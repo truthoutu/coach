@@ -1,7 +1,7 @@
 import { db } from "../lib/db.js";
 import { boot, logger } from "../lib/log.js";
 import { env, killed, LIVE_STATUS } from "../lib/env.js";
-import { isMain, limit } from "../lib/limit.js";
+import { isMain, sleep } from "../lib/limit.js";
 import { postToApp } from "../lib/fetch.js";
 
 // Before anything else: if this module dies on import, the AgentRun row it
@@ -96,7 +96,7 @@ async function generatePins(log: ReturnType<typeof logger>) {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
-  const createdToday = await db.pinterestPin.count({
+  let createdToday = await db.pinterestPin.count({
     where: { createdAt: { gte: todayStart } },
   });
 
@@ -111,7 +111,7 @@ async function generatePins(log: ReturnType<typeof logger>) {
   const productsToPinify = await db.product.findMany({
     where: {
       status: { in: [...LIVE_STATUS] },
-      images: { notEmpty: true },
+      images: { isEmpty: false },
     },
     orderBy: { updatedAt: "desc" },
     take: Math.ceil(remaining / 3), // 3 pins per product
@@ -119,7 +119,7 @@ async function generatePins(log: ReturnType<typeof logger>) {
 
   log.info("candidates for pinification", { count: productsToPinify.length });
 
-  const limiter = limit(2, 500); // 2 concurrent, 500ms apart
+  // One product at a time, 500ms apart — Pinterest rate-limits hard.
 
   for (const product of productsToPinify) {
     if (createdToday >= targetCount) break; // Stop if quota reached
@@ -197,9 +197,9 @@ async function generatePins(log: ReturnType<typeof logger>) {
           log.counters.errors += 1;
         }
       }
-    }
 
-  await limiter.flush();
+      await sleep(500);
+    }
 }
 
 async function postPinsToPI(log: ReturnType<typeof logger>) {

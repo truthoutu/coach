@@ -40,7 +40,7 @@ async function loadReviews(
   if (hasDatabase()) {
     try {
       const rows = await prisma.review.findMany({
-        where: { productId, published: true },
+        where: { productId, status: "APPROVED" },
         orderBy: { createdAt: "desc" },
         take: 50,
       });

@@ -34,10 +34,24 @@ model Product {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  // Warden (bot 7) — catalog truth + price guard
+  lastStockCheck  DateTime?
+  stockCheckFails Int       @default(0)
+  marketPrice     Decimal?  @db.Decimal(10, 2)
+  marketPriceAt   DateTime?
+
+  // Amplifier (bot 8) — social proof
+  ratingAvg       Decimal?  @db.Decimal(3, 2)
+  ratingCount     Int       @default(0)
+
   orderItems    OrderItem[]
   badges        ProductBadge[]
   priceCampaigns ProductPriceCampaign[]
   priceSnapshots PriceSnapshot[]
+  priceHistory  PriceHistory[]
+  stockChecks   StockCheck[]
+  reviews       Review[]
+  pins          PinterestPin[]
 
   @@index([sku])
   @@index([status])
@@ -399,15 +413,104 @@ model CartLead {
   @@index([recovered, stage, updatedAt])
 }
 
-/// Verified purchase review. `published` gates the aggregateRating JSON-LD.
+/// Verified purchase review. `status` gates the aggregateRating JSON-LD — only
+/// `APPROVED` rows are public, so nothing sample-ish can claim a rating.
 model Review {
-  id        String   @id @default(cuid())
-  productId String
-  author    String
-  rating    Int
-  body      String
-  published Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  productId   String
+  /// Set when Amplifier (bot 8) opens a review from a delivered order.
+  orderId     String?
+  author      String
+  email       String?
+  rating      Int
+  title       String?
+  body        String
+  status      String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  createdAt   DateTime  @default(now())
+  publishedAt DateTime?
 
-  @@index([productId, published])
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, status])
+  @@index([status, publishedAt])
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// BOT 7 — WARDEN (catalog truth + price guard)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/// One re-check of a source URL — written every 4 hours per live product.
+model StockCheck {
+  id            String   @id @default(cuid())
+  productId     String
+  sourceUrl     String
+  /// HTTP status seen at the source: 200, 404, 410, 503…
+  status        Int
+  /// Page said "out of stock" / "sold out" even though it returned 200.
+  soldOutMarker Boolean  @default(false)
+  price         Decimal? @db.Decimal(10, 2)
+  /// Consecutive failures; 2+ flips the product to OUT_OF_STOCK.
+  failCount     Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([createdAt])
+}
+
+/// Price observed for a product, at the source or on the market.
+model PriceHistory {
+  id             String   @id @default(cuid())
+  productId      String
+  price          Decimal  @db.Decimal(10, 2)
+  sourcePrice    Decimal? @db.Decimal(10, 2)
+  /// Percentage difference from the recorded baseline.
+  driftPct       Decimal? @db.Decimal(5, 2)
+  /// Competitor median.
+  marketPrice    Decimal? @db.Decimal(10, 2)
+  marketPriceSrc String?
+  recordedAt     DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, recordedAt])
+}
+
+/// Operator-facing alert raised by a bot.
+model BotAlert {
+  id          String   @id @default(cuid())
+  /// STOCK_CHANGE | PRICE_DRIFT | IMAGE_BROKEN | MARKET_PRICE
+  type        String
+  productId   String?
+  severity    String   @default("WARN") // INFO | WARN | ERROR
+  title       String
+  body        String
+  readByAdmin Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([productId])
+  @@index([readByAdmin, createdAt])
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// BOT 8 — AMPLIFIER (social proof + visual distribution)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/// A Pinterest pin queued or posted for one product image.
+model PinterestPin {
+  id             String    @id @default(cuid())
+  productId      String
+  /// Cloudinary transform URL, 1000×1500.
+  imageUrl       String
+  boardName      String
+  pinterestPinId String?
+  status         String    @default("DRAFT") // DRAFT | POSTED | FAILED
+  createdAt      DateTime  @default(now())
+  postedAt       DateTime?
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, boardName])
+  @@index([status])
 }
