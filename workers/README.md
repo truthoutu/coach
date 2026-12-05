@@ -50,6 +50,10 @@ departments the storefront navigates:
 
 That is 1,941 of the 2,243 sitemap URLs (bags alone were 680).
 
+Each run queues a **balanced** slice — up to `SCRAPE_MAX_PER_RUN / 5` per
+department, then leftovers — because the sitemap's newest-first order is
+overwhelmingly bags: a plain 200-URL cap queued 200 bags and no footwear at all.
+
 - `SCOUT_PATH_FILTER` replaces the whole union — `bag|tote` gets you back to
   bags only.
 - `SCOUT_EXCLUDE` drops the non-merch PDPs that share the sitemap: leather care,

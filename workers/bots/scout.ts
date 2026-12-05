@@ -3,6 +3,7 @@ import { boot, logger } from "../lib/log.js";
 import { env, killed } from "../lib/env.js";
 import { isMain, sleep } from "../lib/limit.js";
 import { fetchSitemap, fetchText } from "../lib/fetch.js";
+import { categoryFor } from "../lib/parse.js";
 
 // First statement, before the entrypoint check — see lib/log.ts `boot`.
 boot("scout");
@@ -90,6 +91,26 @@ const EXCLUDE_FILTER = new RegExp(
 /** Both gates every discovered URL has to clear before it is queued. */
 function inScope(url: string): boolean {
   return looksLikeProduct(url) && PATH_FILTER.test(url) && !EXCLUDE_FILTER.test(url);
+}
+
+/** The five departments the storefront navigates, in merchandising order. */
+const DEPARTMENTS = ["Bags", "Wallets", "Shoes", "Accessories", "Ready-To-Wear"] as const;
+
+/**
+ * Which department a product URL belongs to.
+ *
+ * `parse.ts` already classifies PDP *names* (that is what `writer` files the
+ * product under), and a Coach slug is the name with hyphens — so the same
+ * classifier is reused here rather than keeping a second, drifting copy.
+ */
+function departmentOf(url: string): (typeof DEPARTMENTS)[number] {
+  const path = url.split("?")[0].replace(/\.html$/i, "");
+  const parts = path.split("/").filter(Boolean);
+  const slug = parts[parts.length - 2] ?? parts[parts.length - 1] ?? "";
+  const category = categoryFor(slug.replace(/-/g, " "));
+  return (DEPARTMENTS as readonly string[]).includes(category)
+    ? (category as (typeof DEPARTMENTS)[number])
+    : "Bags";
 }
 
 type Candidate = { url: string; lastmod: string | null };
@@ -235,17 +256,44 @@ export async function runScout() {
     const urls = [...discovered.keys()];
     const skip = await alreadyKnown(urls);
 
-    const fresh: Candidate[] = [];
+    // Department-balanced slice. `urls` is newest-first, and Coach's newest PDPs
+    // are overwhelmingly bags: a plain `slice(0, 200)` queued 200 bags and no
+    // footwear, so the catalogue could never be arranged the way coach.com
+    // arranges its own site. Take up to `perDept` per department, then spend the
+    // leftovers on whatever is still waiting.
+    const perDept = Math.max(1, Math.floor(env.maxPerRun / DEPARTMENTS.length));
+    const pools = new Map<string, Candidate[]>();
     for (const url of urls) {
       if (skip.has(url)) {
         log.counters.skipped += 1;
         continue;
       }
-      fresh.push({ url, lastmod: discovered.get(url) ?? null });
-      if (fresh.length >= env.maxPerRun) break;
+      const dept = departmentOf(url);
+      const pool = pools.get(dept) ?? [];
+      pool.push({ url, lastmod: discovered.get(url) ?? null });
+      pools.set(dept, pool);
     }
 
-    log.info("new candidates", { fresh: fresh.length, known: skip.size });
+    const fresh: Candidate[] = [];
+    const chosen = new Set<string>();
+    for (const dept of DEPARTMENTS) {
+      for (const candidate of (pools.get(dept) ?? []).slice(0, perDept)) {
+        fresh.push(candidate);
+        chosen.add(candidate.url);
+      }
+    }
+    for (const pool of pools.values()) {
+      if (fresh.length >= env.maxPerRun) break;
+      for (const candidate of pool) {
+        if (fresh.length >= env.maxPerRun) break;
+        if (chosen.has(candidate.url)) continue;
+        fresh.push(candidate);
+        chosen.add(candidate.url);
+      }
+    }
+
+    const available = Object.fromEntries([...pools].map(([dept, pool]) => [dept, pool.length]));
+    log.info("new candidates", { fresh: fresh.length, known: skip.size, available });
 
     for (const candidate of fresh) {
       // `lastmod` rides along so Writer can pick the margin tier without a
