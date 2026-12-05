@@ -1,3 +1,8 @@
+// Before anything reads `process.env`: `db.ts` is imported by bots *before*
+// `lib/env.ts`, so without this the pool URL was resolved from `DATABASE_URL`
+// and `WORKERS_DATABASE_URL` was silently ignored — the one variable whose whole
+// purpose is to be picked up here. `dotenv` never overwrites a real env var.
+import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 
 /**

@@ -276,8 +276,15 @@ export async function runScout() {
 
     const fresh: Candidate[] = [];
     const chosen = new Set<string>();
-    for (const dept of DEPARTMENTS) {
-      for (const candidate of (pools.get(dept) ?? []).slice(0, perDept)) {
+    // Round-robin, one URL per department per pass. Choosing `slice(0, perDept)`
+    // per department interleaves the *batch* but not its `createdAt` order, and
+    // `writer` picks by `createdAt` — so it would still import forty bags, then
+    // forty wallets. Interleaving here means either ordering yields a mix.
+    for (let round = 0; round < perDept && fresh.length < env.maxPerRun; round += 1) {
+      for (const dept of DEPARTMENTS) {
+        if (fresh.length >= env.maxPerRun) break;
+        const candidate = pools.get(dept)?.[round];
+        if (!candidate) continue;
         fresh.push(candidate);
         chosen.add(candidate.url);
       }
