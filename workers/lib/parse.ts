@@ -71,7 +71,7 @@ export function categoryFor(name: string): string {
     return "Wallets";
   }
   if (
-    /shoe|sneaker|sandal|boot|loafer|heel|mule|pump|slipper|espadrille|oxford|derby|trainer|footwear|\bslides?\b/i.test(
+    /shoe|sneaker|sandal|boot|loafer|heel|mule|pump|slipper|espadrille|oxford|derby|footwear|runner|trainer|\bslides?\b/i.test(
       name,
     )
   ) {
