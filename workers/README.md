@@ -140,8 +140,17 @@ If it exits after one product with no `writer crashed` line, run
 ## Publishing a DRAFT → live
 
 `DRAFT` is not visible to shoppers *or* to `/admin` unless the dashboard asks for
-it. Two ways out:
+it. Three ways out:
 
+0. **`scripts/publish-drafts.ts`**, the one that works even when the deployed
+   `/admin` is an older build with no publish controls:
+
+   ```bash
+   cd workers
+   DB_CONNECTION_LIMIT=1 npx tsx scripts/publish-drafts.ts
+   ```
+
+   It publishes every `DRAFT` that has stock and prints the new `ACTIVE` total.
 1. **`/admin` → Products → `Drafts` → `Publish n drafts`.** The status pills
    (`Everything` / `Live` / `Drafts`) drive `GET /api/products?status=…`, and the
    publish button issues one batch `PATCH`.
@@ -233,6 +242,13 @@ open rows are left behind.
   the catalogue silently stopped growing. `lib/fetch.ts` now falls back to a
   Cloudflare DoH IPv4 lookup for the Jina connection only, which also took a PDP
   fetch from 40–90 s down to ~4 s.
+- **`ipconfig /flushdns` before blaming the bots.** This host's resolver served
+  `r.jina.ai` and the Neon endpoint with **AAAA records only** for a while — no A
+  record at all, while 1.1.1.1 returned IPv4 normally. Node dialled IPv6, found no
+  route, and every `fetch` failed as a bare `TypeError: fetch failed`; Prisma said
+  `Can't reach database server`. Flushing the DNS cache restored both. If it comes
+  back, point the adapter at 1.1.1.1 rather than chasing the bots: a dead pooler
+  endpoint and a dead Jina were the same stale cache.
 - **coach.com answers 403 to plain `fetch`** (Akamai). `lib/fetch.ts` is for
   sitemaps and robots.txt; product pages go through `lib/browser.ts`.
 - **Cloudinary must use real API key/secret** (signed uploads), not the unsigned
