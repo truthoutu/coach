@@ -35,11 +35,62 @@ function toNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function categoryFor(name: string): string {
-  if (/wallet|card case|card holder/i.test(name)) return "Wallets";
-  if (/shoe|sneaker|sandal|boot|loafer|heel/i.test(name)) return "Shoes";
-  if (/belt|scarf|hat|glove|jewel|bracelet|earring|necklace/i.test(name)) return "Accessories";
-  if (/dress|jacket|coat|sweater|shirt|skirt|trouser|denim/i.test(name)) return "Ready-to-Wear";
+/**
+ * Which department a PDP belongs to — the same five buckets coach.com
+ * merchandises and the storefront navigates (`/category/women-bags`,
+ * `/category/women-shoes`, `/category/women-leather-goods`,
+ * `/category/women-accessories`, `/category/women-ready-to-wear`).
+ *
+ * The strings must match `buildWhere()` in
+ * `src/app/(storefront)/category/[slug]/page.tsx` exactly, or the department
+ * page silently returns nothing — that is why the casing is `Ready-To-Wear`
+ * and `Wallets`, not the other way round.
+ *
+ * JSON-LD carries no category for these PDPs (only name/price/sku/image/brand),
+ * so this is a name classifier. Order is the whole design:
+ *   charm / strap → "Cherry Bag Charm" and "Crossbody Chain Strap" are
+ *                   accessories, not bags; these are the only bag-adjacent
+ *                   names that must win before the bag words are tested
+ *   bags          → next, because "Belt Bag" and "Card Holder Bag" are bags
+ *   wallets       → "Zip Card Case" is small leather goods
+ *   shoes         → before ready-to-wear, since "Loafer" never appears in a coat
+ *   ready-to-wear
+ *   accessories   → last real test; anything unmatched is a bag
+ * Word boundaries keep "slider bracelet" out of footwear and "Top Handle" out
+ * of ready-to-wear.
+ */
+export function categoryFor(name: string): string {
+  if (/charm|keychain|key ring/i.test(name)) return "Accessories";
+  if (/chain strap|crossbody strap|replacement strap|guitar strap|webbing strap/i.test(name)) {
+    return "Accessories";
+  }
+  if (/bag|tote|crossbody|hobo|satchel|clutch|backpack|purse|bucket|swinger/i.test(name)) {
+    return "Bags";
+  }
+  if (/wallet|card case|card holder|money clip|wristlet|passport case|zip case/i.test(name)) {
+    return "Wallets";
+  }
+  if (
+    /shoe|sneaker|sandal|boot|loafer|heel|mule|pump|slipper|espadrille|oxford|derby|trainer|footwear|\bslides?\b/i.test(
+      name,
+    )
+  ) {
+    return "Shoes";
+  }
+  if (
+    /dress(?!er)|jacket|coat|sweater|shirt|skirt|trouser|denim|cardigan|hoodie|parka|blazer|trench|pullover|\bvest\b|jumpsuit|romper|legging|pants?\b|\bshorts\b|\btee\b/i.test(
+      name,
+    )
+  ) {
+    return "Ready-To-Wear";
+  }
+  if (
+    /belt|scarf|\bhats?\b|glove|jewel|bracelet|earring|necklace|sunglasses|watch|\bsocks?\b|\btie\b|strap|scrunchie/i.test(
+      name,
+    )
+  ) {
+    return "Accessories";
+  }
   return "Bags";
 }
 

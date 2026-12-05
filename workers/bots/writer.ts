@@ -99,7 +99,7 @@ export async function runWriter() {
     const batch = await db.scrapeQueue.findMany({
       where: { status: "PENDING", attempts: { lt: 3 } },
       orderBy: { createdAt: "asc" },
-      take: Math.min(20, budget),
+      take: Math.min(env.writerMaxPerRun, budget),
     });
 
     if (batch.length === 0) {

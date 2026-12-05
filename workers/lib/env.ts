@@ -50,7 +50,11 @@ export const env = {
   resendKey: process.env.RESEND_API_KEY ?? "",
   mailFrom: process.env.MAIL_FROM ?? "orders@worldcoach.online",
 
-  maxNewPerDay: Number(process.env.MAX_NEW_PER_DAY ?? 150),
+  maxNewPerDay: Number(process.env.MAX_NEW_PER_DAY ?? 300),
+  /** `writer` fetches one PDP at a time (40–90 s each through Jina), so a run
+   *  is capped well below the daily budget: a batch that outlives the process
+   *  timeout imports nothing at all. */
+  writerMaxPerRun: Number(process.env.WRITER_MAX_PER_RUN ?? 40),
   priceSanityPct: Number(process.env.PRICE_SANITY_PCT ?? 0.4),
   /** Retail → our price. 0.82 = 18% under Coach, shown against compare-at. */
   marginMultiplier: Number(process.env.MARGIN_MULTIPLIER ?? 0.82),

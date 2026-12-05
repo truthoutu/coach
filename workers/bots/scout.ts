@@ -47,13 +47,50 @@ function normalise(url: string, base: string): string {
 }
 
 /**
- * Category scope for this round: bags only.
+ * Department scope — the whole assortment, arranged the way coach.com arranges
+ * its own site: Bags, Small Leather Goods, Footwear, Accessories,
+ * Ready-To-Wear.
  *
- * Applied to the *product* URL, not to the child sitemap — none of the children
- * is bag-scoped, so the only thing left to filter on is the product slug
- * (`/products/signature-bag-charm/1635.html`).
+ * Applied to the *product* URL, not to the child sitemap: coach.com publishes
+ * one `sitemap_0-product.xml` with ~2,243 PDPs and no department split (~727
+ * bags, 443 accessories, 316 ready-to-wear, 235 small leather goods, 226
+ * footwear), so the only thing left to filter on is the product slug
+ * (`/products/signature-bag-charm/1635.html`). Each department below is the
+ * vocabulary Coach actually uses in its slugs.
+ *
+ * `SCOUT_PATH_FILTER` overrides the whole union (set it to `bag|tote` to go
+ * back to bags only); `SCOUT_EXCLUDE` subtracts non-merch PDPs.
  */
-const PATH_FILTER = new RegExp(process.env.SCOUT_PATH_FILTER ?? "bag|purse|tote|crossbody", "i");
+const DEFAULT_PATH_FILTER = [
+  // bags
+  "bag|purse|tote|crossbody|hobo|satchel|clutch|backpack|bucket|swinger|tabby|dakota|brooklyn",
+  // small leather goods
+  "wallet|card-case|card-holder|money-clip|wristlet|small-leather|passport",
+  // footwear
+  "shoe|sneaker|loafer|boot|heel|sandal|mule|pump|slipper|slide|espadrille|oxford|derby|trainer|runner|citysole|footwear",
+  // accessories
+  "belt|scarf|hat|glove|jewel|bracelet|earring|necklace|sunglasses|watch|keychain|charm|sock|tie|hair",
+  // ready-to-wear
+  "dress|jacket|coat|sweater|shirt|skirt|trouser|denim|cardigan|hoodie|parka|blazer|trench|pullover|vest|pant|short|tee|jumpsuit|romper|legging",
+].join("|");
+
+const PATH_FILTER = new RegExp(process.env.SCOUT_PATH_FILTER ?? DEFAULT_PATH_FILTER, "i");
+
+/**
+ * The product sitemap also carries things that are not merchandise — leather
+ * care, gift cards, monogramming. They parse fine and would import as $0-ish
+ * junk, so they never reach the queue.
+ */
+const EXCLUDE_FILTER = new RegExp(
+  process.env.SCOUT_EXCLUDE ??
+    "leather-cleaner|moisturizer|product-care|care-kit|care-set|gift-card|giftcard|egift|gift-certificate|monogram|engraving|repair-service",
+  "i",
+);
+
+/** Both gates every discovered URL has to clear before it is queued. */
+function inScope(url: string): boolean {
+  return looksLikeProduct(url) && PATH_FILTER.test(url) && !EXCLUDE_FILTER.test(url);
+}
 
 type Candidate = { url: string; lastmod: string | null };
 
@@ -94,13 +131,13 @@ async function fromSitemaps(log: ReturnType<typeof logger>): Promise<Candidate[]
     if (!loc) continue;
     const url = normalise(loc, env.coachBase);
     if (!url) continue;
-    // Bags only (PATH_FILTER), and only URLs that look like a product.
-    if (!PATH_FILTER.test(url) || !looksLikeProduct(url)) continue;
+    // Every department (inScope), not just bags.
+    if (!inScope(url)) continue;
     const lastmod = block.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1] ?? null;
     found.set(url, lastmod);
   }
 
-  log.info("product sitemap parsed", { child, bags: found.size });
+  log.info("product sitemap parsed", { child, matched: found.size });
 
   // Newest first: the fresh drops are the ones worth a thinner margin and the
   // only ones that need to be looked at when the daily budget is small.
@@ -128,8 +165,9 @@ async function fromNewArrivals(log: ReturnType<typeof logger>): Promise<Candidat
       for (const match of html.matchAll(/href=["']([^"']+\.html[^"']*)["']/gi)) {
         const url = normalise(match[1], env.coachBase);
         if (!url) continue;
-        // Same bag scope as the sitemap path, so arrivals cannot leak apparel in.
-        if (!PATH_FILTER.test(url) || !looksLikeProduct(url)) continue;
+        // Same department scope as the sitemap path, so arrivals cannot leak
+        // care products or gift cards in.
+        if (!inScope(url)) continue;
         found.set(url, null);
       }
       log.info("arrivals parsed", { path, total: found.size });
@@ -175,7 +213,12 @@ export async function runScout() {
     }
 
     const discovered = new Map<string, string | null>();
-    const candidates: Candidate[] = [...(await fromSitemaps(log)), ...(await fromNewArrivals(log))];
+    // `SCOUT_ARRIVALS=0` skips the secondary source. It exists to catch drops the
+    // sitemap is slow to publish, but coach.com's `/shop/...` pages come back
+    // through Jina as an app shell with no `.html` anchors — so in practice it
+    // returns nothing and costs two 120-second fetches (plus retries) per run.
+    const arrivals = process.env.SCOUT_ARRIVALS === "0" ? [] : await fromNewArrivals(log);
+    const candidates: Candidate[] = [...(await fromSitemaps(log)), ...arrivals];
     for (const candidate of candidates) {
       if (!discovered.has(candidate.url)) discovered.set(candidate.url, candidate.lastmod);
     }
