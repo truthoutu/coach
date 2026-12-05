@@ -13,6 +13,22 @@ const UPLOAD_PRESET =
   process.env.CLOUDINARY_UPLOAD_PRESET ||
   "coach_coke";
 
+/**
+ * Where an upload is filed is decided by the *account's* folder mode, not by
+ * this code:
+ *
+ *   - dynamic folders ON (the default for new accounts): Cloudinary reads
+ *     `asset_folder`. A `folder` argument is silently accepted and ignored, so
+ *     the asset lands at the cloud root with `asset_folder: ""`.
+ *   - dynamic folders OFF: the legacy `folder` argument is honoured.
+ *
+ * Both are sent so the asset is filed either way. The preset's own Folder
+ * setting (Settings → Upload → Upload presets) still wins for unsigned
+ * uploads — Cloudinary will not let a public preset be pointed anywhere the
+ * preset itself has not been configured for.
+ */
+const UPLOAD_FOLDER = process.env.CLOUDINARY_FOLDER || "coach_coke_store";
+
 cloudinary.config({
   cloud_name: CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY || "",
@@ -37,14 +53,16 @@ export async function POST(request: Request) {
     // 1. Signed Cloudinary Upload (if API key & secret provided)
     if (process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
       const uploadResponse = await cloudinary.uploader.upload(base64Image, {
-        folder: "coach_coke_store",
+        folder: UPLOAD_FOLDER,
+        asset_folder: UPLOAD_FOLDER,
       });
       return NextResponse.json({ url: uploadResponse.secure_url });
     } 
     // 2. Unsigned Cloudinary Upload (if upload preset provided)
     else if (uploadPreset) {
       const uploadResponse = await cloudinary.uploader.unsigned_upload(base64Image, uploadPreset, {
-        folder: "coach_coke_store",
+        folder: UPLOAD_FOLDER,
+        asset_folder: UPLOAD_FOLDER,
       });
       return NextResponse.json({ url: uploadResponse.secure_url });
     } 
