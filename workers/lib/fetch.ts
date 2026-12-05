@@ -1,5 +1,7 @@
 import { env } from "./env.js";
 import { sleep } from "./limit.js";
+import dns from "node:dns";
+import { Agent, fetch as undiciFetch } from "undici";
 
 const USER_AGENTS = [
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -32,6 +34,71 @@ export const egressMode: Egress =
   env.egress === "jina" || env.egress === "proxy" || env.egress === "direct" ? env.egress : "direct";
 
 const JINA_BASE = "https://r.jina.ai/";
+
+/**
+ * DNS the bots can actually use.
+ *
+ * The ISP resolver on the bot host answers `r.jina.ai` with **AAAA records only**
+ * — no A record at all, while 1.1.1.1 and 8.8.8.8 both return IPv4. Node then
+ * dials IPv6, which this network has no route for, and `fetch` fails with a bare
+ * `TypeError: fetch failed` that names neither DNS nor IPv6. Writer reports it as
+ * "jina unreachable", every job lands in `ScrapeQueue` as FAILED, and the
+ * catalogue stops growing while the site looks perfectly healthy.
+ *
+ * So: ask the OS resolver first, and when it cannot produce an IPv4 address, ask
+ * Cloudflare over DNS-over-HTTPS (which is plain HTTPS, so it survives the same
+ * broken answer) and connect to that address. SNI and the `Host` header stay
+ * intact because only the lookup is replaced — this is not an IP-literal URL.
+ */
+const dohCache = new Map<string, { ip: string; at: number }>();
+const DOH_TTL_MS = 5 * 60_000;
+
+async function resolveIPv4(host: string): Promise<string | null> {
+  const cached = dohCache.get(host);
+  if (cached && Date.now() - cached.at < DOH_TTL_MS) return cached.ip;
+
+  try {
+    const response = await fetch(
+      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=A`,
+      { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(5000) },
+    );
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { Answer?: { type: number; data: string }[] };
+    const ip = payload.Answer?.find((answer) => answer.type === 1)?.data;
+    if (!ip) return null;
+    dohCache.set(host, { ip, at: Date.now() });
+    return ip;
+  } catch {
+    return null;
+  }
+}
+
+let dohAgent: Agent | null = null;
+
+/** HTTP client whose connections fall back to a DoH-resolved IPv4 address. */
+function agent(): Agent {
+  if (dohAgent) return dohAgent;
+  dohAgent = new Agent({
+    connect: {
+      lookup: (hostname, options, callback) => {
+        dns.lookup(hostname, { ...options, family: 4 }, (error, address, family) => {
+          if (!error && address) {
+            callback(null, address, family);
+            return;
+          }
+          void resolveIPv4(hostname).then((ip) => {
+            if (ip) {
+              callback(null, ip, 4);
+              return;
+            }
+            callback(error ?? new Error(`no A record for ${hostname}`), "", 4);
+          });
+        });
+      },
+    },
+  });
+  return dohAgent;
+}
 
 /** What the body is expected to contain. `auto` deduces it from the URL. */
 export type Expect = "auto" | "xml" | "product" | "html";
@@ -114,11 +181,12 @@ async function fetchViaJina(url: string, attempt: number): Promise<Response> {
 
   let response: Response;
   try {
-    response = await fetch(`${JINA_BASE}${url}`, {
+    response = (await undiciFetch(`${JINA_BASE}${url}`, {
       method: "GET",
       headers,
       signal: AbortSignal.timeout(env.jinaTimeoutMs),
-    });
+      dispatcher: agent(),
+    })) as unknown as Response;
   } catch (error) {
     if (attempt <= 2) {
       await sleep(6000 * attempt);

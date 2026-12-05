@@ -101,6 +101,32 @@ sudo systemctl enable --now coach-workers
 journalctl -u coach-workers -f
 ```
 
+### On Windows, where there is no systemd
+
+Nothing on the host schedules the bots, so a single `npm run writer` drains one
+batch (at most `WRITER_MAX_PER_RUN`, default 40) and exits — the queue then sits
+still until somebody runs it again. That is the whole reason the catalogue
+stopped at 206 rows while `ScrapeQueue` still held hundreds of PENDING URLs.
+
+`scripts/writer-loop.cmd` restarts the writer until the queue is empty or the
+daily budget runs out, and echoes the exit code so a crash is visible:
+
+```bat
+cd workers
+start "" /min scripts\writer-loop.cmd > ..\.writer.log 2>&1
+```
+
+Run two or three of them in parallel if you want the catalogue to fill faster:
+the writer marks a row `RUNNING` before it fetches, so two processes never take
+the same URL. `BOT_KILL_SWITCH=1` stops the next job.
+
+### The writer's process can die between jobs
+
+If it exits after one product with no `writer crashed` line, run
+`node --trace-uncaught` (or `NODE_OPTIONS=--trace-uncaught npx tsx bots/writer.ts`)
+— the supervisor above makes that harmless either way, because abandoned
+`RUNNING` rows are re-queued at the top of the next run.
+
 ## The four gates that stop it wrecking the store
 
 | Gate | Where | Effect |
@@ -201,6 +227,12 @@ open rows are left behind.
 
 ## Hard-won notes
 
+- **The bot host's ISP answers `r.jina.ai` with AAAA records only.** Node then
+  dials IPv6, finds no route, and `fetch` fails with a bare `TypeError: fetch
+  failed`; Writer reported it as "jina unreachable", every job went to FAILED and
+  the catalogue silently stopped growing. `lib/fetch.ts` now falls back to a
+  Cloudflare DoH IPv4 lookup for the Jina connection only, which also took a PDP
+  fetch from 40–90 s down to ~4 s.
 - **coach.com answers 403 to plain `fetch`** (Akamai). `lib/fetch.ts` is for
   sitemaps and robots.txt; product pages go through `lib/browser.ts`.
 - **Cloudinary must use real API key/secret** (signed uploads), not the unsigned
