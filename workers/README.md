@@ -33,6 +33,39 @@ Producer → consumer is the whole design: **scout never writes a product**,
 **writer never discovers a URL**, **pseo never invents inventory**. Each bot can
 be killed or rewound without corrupting the others.
 
+## What gets scraped: the whole assortment, arranged like coach.com
+
+coach.com publishes **one** product sitemap (`sitemap_0-product.xml`, ~2,243
+PDPs) with no department split, so the scope has to be decided on the product
+slug. The default is the union of Coach's own merchandising tree — the same five
+departments the storefront navigates:
+
+| Department | Slug vocabulary | Storefront page |
+|---|---|---|
+| Bags | `bag`, `tote`, `crossbody`, `hobo`, `satchel`, `clutch`, `backpack` | `/category/women-bags` |
+| Small leather goods | `wallet`, `card-case`, `wristlet`, `money-clip` | `/category/women-leather-goods` |
+| Footwear | `shoe`, `sneaker`, `loafer`, `boot`, `sandal`, `slide` | `/category/women-shoes` |
+| Accessories | `belt`, `scarf`, `sunglasses`, `necklace`, `chain-strap` | `/category/women-accessories` |
+| Ready-to-wear | `dress`, `coat`, `jacket`, `sweater`, `shirt`, `denim` | `/category/women-ready-to-wear` |
+
+That is 1,941 of the 2,243 sitemap URLs (bags alone were 680).
+
+- `SCOUT_PATH_FILTER` replaces the whole union — `bag|tote` gets you back to
+  bags only.
+- `SCOUT_EXCLUDE` drops the non-merch PDPs that share the sitemap: leather care,
+  gift cards, monogramming.
+- `SCOUT_ARRIVALS=0` skips the secondary `/shop/...` arrivals source. Those
+  pages come back through Jina as an app shell with no `.html` anchors, so they
+  cost ~4 minutes of retries per run and return nothing.
+- `WRITER_MAX_PER_RUN` (default 40) is the per-run batch, always clamped by what
+  is left of `MAX_NEW_PER_DAY` (default 300).
+
+`writer` files each product under the same names the storefront filters on:
+`Bags`, `Wallets`, `Shoes`, `Accessories`, `Ready-To-Wear`. Those strings are a
+contract with `buildWhere()` in
+`src/app/(storefront)/category/[slug]/page.tsx` — change one without the other
+and that department page silently returns nothing.
+
 ## Install
 
 ```bash

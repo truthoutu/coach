@@ -96,9 +96,16 @@ export async function runWriter() {
       return;
     }
 
+    // FIFO by default, so a backlog eventually drains and nothing starves.
+    // `WRITER_NEWEST_FIRST=1` flips it: after widening the scope from bags to the
+    // whole assortment, the queue held ~120 old bag URLs in front of the fresh
+    // footwear / wallet / ready-to-wear drops, and the storefront should fill in
+    // the way coach.com is merchandised *today*. The old rows are not lost —
+    // they simply go back to being the tail of the FIFO.
+    const newestFirst = process.env.WRITER_NEWEST_FIRST === "1";
     const batch = await db.scrapeQueue.findMany({
       where: { status: "PENDING", attempts: { lt: 3 } },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: newestFirst ? "desc" : "asc" },
       take: Math.min(env.writerMaxPerRun, budget),
     });
 
