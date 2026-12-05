@@ -41,6 +41,41 @@ export function killSwitch(): boolean {
   return process.env.BOT_KILL_SWITCH === "1" || process.env.BOT_KILL_SWITCH === "true";
 }
 
+/**
+ * Human behind `/admin`.
+ *
+ * `src/proxy.ts` already gates `/admin` and the write methods on Basic auth, but
+ * the route handler runs *after* the proxy and cannot see that decision — only
+ * the header. So it re-checks the same credential here. Without this, a product
+ * added from `/admin` was rejected by `agentGuard` (401) because a browser
+ * cannot present `x-agent-key`: the dashboard looked editable and silently was
+ * not.
+ */
+export function isAdmin(request: Request): boolean {
+  const password = process.env.STORE_ADMIN_PASSWORD;
+  if (!password) return false;
+  const supplied = request.headers.get("authorization") ?? "";
+  const expected = "Basic " + Buffer.from(`admin:${password}`).toString("base64");
+  if (supplied.length !== expected.length) return false;
+  return safeEqual(supplied, expected);
+}
+
+/**
+ * Write gate for catalogue endpoints reachable from both sides: a bot with
+ * `x-agent-key`, or the signed-in admin. Returns a `Response` to send early.
+ */
+export function writeGuard(request: Request): Response | null {
+  if (!process.env.AGENT_API_KEY && !process.env.STORE_ADMIN_PASSWORD) {
+    // Misconfiguration must not silently open the write path.
+    return Response.json(
+      { error: "Neither AGENT_API_KEY nor STORE_ADMIN_PASSWORD is configured" },
+      { status: 503 },
+    );
+  }
+  if (isAgent(request) || isAdmin(request)) return null;
+  return Response.json({ error: "unauthorized" }, { status: 401 });
+}
+
 /** Human (admin) guard, for endpoints the owner calls by hand. */
 export function adminGuard(request: Request): Response | null {
   const expected = process.env.ADMIN_API_KEY;

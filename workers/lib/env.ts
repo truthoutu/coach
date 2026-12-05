@@ -65,6 +65,14 @@ export const env = {
   marginFresh: Number(process.env.MARGIN_FRESH ?? 0.9),
   marginOld: Number(process.env.MARGIN_OLD ?? 0.8),
   marginFreshDays: Number(process.env.MARGIN_FRESH_DAYS ?? 7),
+  /** Stock a freshly imported row starts with.
+   *
+   *  `writer` used to write `inventory: 0` and nothing ever changed it, so every
+   *  imported product rendered with a "Sold out" badge and a disabled add-to-cart
+   *  button the moment it was published. Coach does not publish per-size stock we
+   *  can trust, so we hold a flat number until `warden` has a real source. Set 0
+   *  to go back to imported rows arriving sold out. */
+  importInventory: Number(process.env.IMPORT_INVENTORY ?? 25),
 
   // ══════════════════════════════════════════════════════════════════════════════
   // BOT 7 — WARDEN

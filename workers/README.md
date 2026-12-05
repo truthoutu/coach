@@ -108,7 +108,35 @@ journalctl -u coach-workers -f
 | `Product.sourceHash @unique` | schema | the same bag cannot be imported twice |
 | `PRICE_SANITY_PCT` (default 0.4) | `writer.ts` | a parse off by >40 % is clamped, not published |
 | `status: "DRAFT"` | `writer.ts` | nothing goes live without a human or `PATCH /api/products` |
+| `IMPORT_INVENTORY` (default 25) | `writer.ts` | stock an imported row starts with; `0` leaves it unsellable |
 | `BOT_KILL_SWITCH=1` | `env.ts`, every bot | stops all six, checked before any work |
+
+## Publishing a DRAFT → live
+
+`DRAFT` is not visible to shoppers *or* to `/admin` unless the dashboard asks for
+it. Two ways out:
+
+1. **`/admin` → Products → `Drafts` → `Publish n drafts`.** The status pills
+   (`Everything` / `Live` / `Drafts`) drive `GET /api/products?status=…`, and the
+   publish button issues one batch `PATCH`.
+2. **By hand**, from the app root:
+
+   ```powershell
+   $key = (Select-String -Path .env -Pattern '^AGENT_API_KEY=(.*)$').Matches.Groups[1].Value
+   $ids = (Invoke-RestMethod "http://localhost:3000/api/products?status=DRAFT" -Headers @{'x-agent-key'=$key}).id
+   Invoke-RestMethod "http://localhost:3000/api/products" -Method Patch `
+     -Headers @{'x-agent-key'=$key; 'Content-Type'='application/json'} `
+     -Body (@{ ids = @($ids); status = 'ACTIVE' } | ConvertTo-Json -Compress)
+   ```
+
+Two things break a freshly published row in a way that looks like "nothing
+imported":
+
+- **`inventory = 0`** → the card renders a `Sold out` badge and the PDP disables
+  add-to-cart. That is why `IMPORT_INVENTORY` exists.
+- **Images hot-linked from `coach.scene7.com`** are refused by `next/image`
+  unless the host is listed in `next.config.ts` → `images.remotePatterns`, and
+  the refusal is a render-time throw, i.e. a 500 on the whole category page.
 
 ## DRAFT rows: real output, and how to tell
 

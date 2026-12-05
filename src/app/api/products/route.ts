@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma, hasDatabase } from "@/lib/prisma";
 import { serializeProduct } from "@/lib/serializers";
 import { DEMO_SERIALIZED_PRODUCTS } from "@/lib/demo-catalog";
-import { agentGuard } from "@/lib/agentAuth";
+import { isAdmin, isAgent, writeGuard } from "@/lib/agentAuth";
 import { slugify } from "@/lib/slug";
 
 export const dynamic = "force-dynamic";
@@ -20,11 +20,22 @@ export async function GET(request: Request) {
     return NextResponse.json(DEMO_SERIALIZED_PRODUCTS, { status: 200 });
   }
 
+  // Public reads stay "live only"; the back-office views (`ALL`, `DRAFT`,
+  // `ARCHIVED`) are for `/admin` and the bots. Without the auth check the whole
+  // unpublished catalogue would be public at a guessable URL.
+  const isLiveView = requested === null || (LIVE_STATUS as readonly string[]).includes(requested);
+  if (!isLiveView && !isAdmin(request) && !isAgent(request)) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
   try {
     const products = await prisma.product.findMany({
-      where: {
-        status: requested ? requested : { in: [...LIVE_STATUS] },
-      },
+      where:
+        requested === null
+          ? { status: { in: [...LIVE_STATUS] } }
+          : requested === "ALL"
+            ? {}
+            : { status: requested },
       orderBy: { createdAt: "desc" },
     });
     return NextResponse.json(products.map(serializeProduct));
@@ -41,7 +52,7 @@ function normaliseList(value: unknown): string[] {
 }
 
 export async function POST(request: Request) {
-  const denied = agentGuard(request);
+  const denied = writeGuard(request);
   if (denied) return denied;
 
   try {
@@ -133,7 +144,7 @@ export async function POST(request: Request) {
  * without a human opening /admin.
  */
 export async function PATCH(request: Request) {
-  const denied = agentGuard(request);
+  const denied = writeGuard(request);
   if (denied) return denied;
 
   try {
@@ -160,7 +171,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const denied = agentGuard(request);
+  const denied = writeGuard(request);
   if (denied) return denied;
 
   try {

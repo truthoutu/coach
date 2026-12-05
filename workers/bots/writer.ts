@@ -207,7 +207,11 @@ export async function runWriter() {
             sourceUrl: job.sourceUrl,
             sourceHash,
             status: "DRAFT",
-            inventory: 0,
+            // A DRAFT with no stock reads as "Sold out" the second it is
+            // published, and the add-to-cart button stays disabled. Coach gives
+            // us no per-size stock we can trust, so imports arrive with a flat
+            // number (IMPORT_INVENTORY) until warden has a real source.
+            inventory: env.importInventory,
             isNew: true,
             agentId: "writer",
             lastSyncedAt: new Date(),

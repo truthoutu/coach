@@ -44,6 +44,8 @@ interface Product {
   inventory: number;
   sku: string | null;
   isNew: boolean;
+  /** "ACTIVE" | "LIVE" | "DRAFT" | "ARCHIVED" — the writer imports DRAFT rows. */
+  status: string;
 }
 
 interface Campaign {
@@ -91,6 +93,12 @@ export default function AdminPage() {
   // Filter state for products
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  /**
+   * The writer (bot 4) files everything it imports as DRAFT. This used to be
+   * invisible: the dashboard loaded `/api/products` with no status filter, which
+   * serves live rows only, so an import run looked like it had done nothing.
+   */
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "DRAFT">("ALL");
 
   // Products state
   const [products, setProducts] = useState<Product[]>([]);
@@ -136,18 +144,54 @@ export default function AdminPage() {
     fetchOrders();
   }, []);
 
-  async function fetchProducts() {
+  async function fetchProducts(status: "ALL" | "ACTIVE" | "DRAFT" = statusFilter) {
     setProductLoading(true);
     try {
-      const res = await fetch("/api/products");
+      // `status` is required: without it the API answers with live rows only and
+      // every imported draft looks missing.
+      const res = await fetch(`/api/products?status=${status}`);
       if (res.ok) {
         const data = await res.json();
         setProducts(data);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setProducts([]);
+        setToast({
+          text: data.error || "Could not load the catalog. Sign in again and retry.",
+          type: "error",
+        });
       }
     } catch (err) {
       console.error(err);
     } finally {
       setProductLoading(false);
+    }
+  }
+
+  /**
+   * The publish gate. `PATCH /api/products` accepts a batch, so "publish all
+   * drafts" is one request instead of one per row.
+   */
+  async function handleSetStatus(ids: string[], status: "ACTIVE" | "DRAFT") {
+    if (ids.length === 0) return;
+    try {
+      const res = await fetch("/api/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, status }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not update those products.");
+      setToast({
+        text: `${data.updated ?? ids.length} product(s) set to ${status === "ACTIVE" ? "live" : "draft"}.`,
+        type: "success",
+      });
+      await fetchProducts();
+    } catch (err) {
+      setToast({
+        text: err instanceof Error ? err.message : "Could not update those products.",
+        type: "error",
+      });
     }
   }
 
@@ -263,6 +307,9 @@ export default function AdminPage() {
           inventory: productForm.inventory,
           isNew: productForm.isNew,
           description: productForm.description,
+          // A human typed this in on purpose, so it goes live immediately. The
+          // API still defaults a bot's POST to DRAFT.
+          status: "ACTIVE",
         }),
       });
 
@@ -362,6 +409,9 @@ export default function AdminPage() {
   });
 
   const totalSales = orders.reduce((sum, o) => sum + o.total, 0);
+
+  /** Visible drafts — the batch "Publish …" button acts on exactly these. */
+  const draftIds = products.filter((p) => p.status === "DRAFT").map((p) => p.id);
 
   return (
     <div className="min-h-screen bg-gray-100 text-gray-900 font-sans flex">
@@ -678,12 +728,46 @@ export default function AdminPage() {
                 </div>
               </div>
 
+              {/*
+                Drafts are what the import bots produce, so they get their own
+                filter instead of being invisible behind a live-only query.
+              */}
+              <div className="flex flex-wrap items-center gap-2">
+                {([
+                  ["ALL", "Everything"],
+                  ["ACTIVE", "Live"],
+                  ["DRAFT", "Drafts"],
+                ] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    onClick={() => {
+                      setStatusFilter(value);
+                      fetchProducts(value);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                      statusFilter === value
+                        ? "bg-black text-white"
+                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  onClick={() => handleSetStatus(draftIds, "ACTIVE")}
+                  disabled={draftIds.length === 0}
+                  className="ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Publish {draftIds.length} draft{draftIds.length === 1 ? "" : "s"}
+                </button>
+              </div>
+
               {/* Product Data Table */}
               <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                 <div className="p-6 border-b border-gray-200 flex justify-between items-center">
                   <h2 className="font-serif text-lg font-bold">Catalog Items ({filteredProducts.length})</h2>
                   <button
-                    onClick={fetchProducts}
+                    onClick={() => fetchProducts()}
                     className="text-xs font-mono font-semibold text-gray-600 hover:text-black flex items-center gap-1.5 cursor-pointer"
                   >
                     <RefreshCw size={14} /> Refresh
@@ -706,6 +790,7 @@ export default function AdminPage() {
                           <th className="px-6 py-3">Gender</th>
                           <th className="px-6 py-3">Price</th>
                           <th className="px-6 py-3">Stock</th>
+                          <th className="px-6 py-3">Status</th>
                           <th className="px-6 py-3">Badge</th>
                           <th className="px-6 py-3 text-right">Actions</th>
                         </tr>
@@ -730,6 +815,17 @@ export default function AdminPage() {
                             <td className="px-6 py-4 font-mono font-bold">{item.priceLabel}</td>
                             <td className="px-6 py-4 font-mono">{item.inventory}</td>
                             <td className="px-6 py-4">
+                              {item.status === "DRAFT" ? (
+                                <span className="bg-amber-100 text-amber-800 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">
+                                  Draft
+                                </span>
+                              ) : (
+                                <span className="bg-emerald-100 text-emerald-800 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">
+                                  {item.status}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-6 py-4">
                               {item.isNew ? (
                                 <span className="bg-black text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">
                                   New Arrival
@@ -739,12 +835,29 @@ export default function AdminPage() {
                               )}
                             </td>
                             <td className="px-6 py-4 text-right">
-                              <button
-                                onClick={() => handleDeleteProduct(item.id)}
-                                className="text-xs text-rose-600 hover:text-rose-800 font-semibold flex items-center gap-1 ml-auto cursor-pointer"
-                              >
-                                <Trash2 size={14} /> Remove
-                              </button>
+                              <div className="flex items-center justify-end gap-3">
+                                {item.status === "DRAFT" ? (
+                                  <button
+                                    onClick={() => handleSetStatus([item.id], "ACTIVE")}
+                                    className="text-xs text-emerald-700 hover:text-emerald-900 font-semibold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <CheckCircle2 size={14} /> Publish
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => handleSetStatus([item.id], "DRAFT")}
+                                    className="text-xs text-gray-600 hover:text-black font-semibold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Eye size={14} /> Unpublish
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => handleDeleteProduct(item.id)}
+                                  className="text-xs text-rose-600 hover:text-rose-800 font-semibold flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Trash2 size={14} /> Remove
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
