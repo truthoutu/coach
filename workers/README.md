@@ -73,6 +73,67 @@ journalctl -u coach-workers -f
 | `status: "DRAFT"` | `writer.ts` | nothing goes live without a human or `PATCH /api/products` |
 | `BOT_KILL_SWITCH=1` | `env.ts`, every bot | stops all six, checked before any work |
 
+## DRAFT rows: real output, and how to tell
+
+`Product` has **no** `isTest` / `isSeeded` column and the schema is frozen, so
+test residue can only be separated by convention. The convention, if anything
+ever writes a fixture product:
+
+- `slug` starts with `test-`
+- `agentId` is `test`
+
+Check with `npx tsx scripts/inspect-db.ts` (it prints the DRAFT count and the
+latest products).
+
+State as of 2026-12-05: the 15 `DRAFT` rows are **real output, not residue**.
+Every one carries `agentId = "writer"`, a live `coach.com/products/…` source
+URL and a real SKU, and they were written inside a single writer session
+(10:57 → 13:42). Nothing there needs marking.
+
+## Connection pool: what was audited, and what changed
+
+The original failure was "pool exhaustion" while each bot looked fine on its own.
+Two different bugs were hiding behind that one message.
+
+**1. Boot concurrency (fixed).** The scheduler imports all eight bots, so eight
+`AgentRun` inserts fired at once. `lib/log.ts` now issues them through a single
+chain, so the import-time burst never holds more than one connection. That fixes
+boot — it does not fix steady state.
+
+**2. A connection held across an I/O await inside a transaction.** This is the
+classic way to exhaust a pool with traffic that looks light, so it was audited
+directly:
+
+- `workers/` has **no `$transaction` at all** — nothing in the crons holds a
+  connection across an `await` on an HTTP or LLM call.
+- The two `$transaction` calls in this tree are DB-only: `src/lib/checkout/store.ts`
+  (`saveOrder`) and the gift-card retry route. No `fetch`/LLM call happens inside
+  either. (The third grep hit is the older `coach/` tree.)
+
+So the remaining risk is concurrency, not long-held transactions. Levers:
+
+- **`WORKERS_DATABASE_URL`** (opt-in) points the eight bots at Neon's pooled
+  host while `DATABASE_URL` stays direct for the app and for `prisma migrate`
+  (migrations need a session that can run DDL, and the frozen schema has no
+  `directUrl` to separate the two). `lib/db.ts` warns at boot when the resolved
+  URL is a direct `.neon.tech` host, and names the pooled hostname to use.
+  Verified against this database: the pooled host serves both raw and
+  parameterised queries (no `pgbouncer=true` needed, Prisma negotiates it).
+- **`DB_CONNECTION_LIMIT`** (opt-in) sets `connection_limit` on the worker
+  client. Unset means Prisma's cpu-derived default (≈9 on 4 vCPU) shared by
+  eight bots.
+- `pool_timeout` is a *wait*, not a size. It was raised to 20s, and Prisma's
+  `P2024` now logs a distinct `[db] ALARM` instead of being reported as a cold
+  start.
+
+`.env` as found uses the **direct** host, and eight bots on one direct endpoint
+is the steady-state shape of the original failure. Switching it is one variable
+(`WORKERS_DATABASE_URL`), not a code change.
+
+Verified end to end on 2026-12-05 against the real database: eight `boot()` calls
+retire 8/8, a simulated killed-predecessor row is swept to `boot-swept`, and no
+open rows are left behind.
+
 ## Hard-won notes
 
 - **coach.com answers 403 to plain `fetch`** (Akamai). `lib/fetch.ts` is for

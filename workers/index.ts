@@ -73,8 +73,18 @@ console.log("coach workers up — 8 crons armed");
 // The scheduler imports all eight bots, so their import-time AgentRun rows are
 // not runs. Retire them here: had an import thrown, this line would never be
 // reached and the open row would be the only evidence of it.
+//
+// The call retires the rows *this* process opened and then sweeps rows a dead
+// predecessor left behind. A shortfall prints its own `[boot] ALARM` line
+// inside `retireAllBoots`, so this summary is the calm version of the same fact.
 void retireAllBoots()
-  .then(({ tried, retired }) => console.log(`retired ${retired}/${tried} import-time boot rows`))
+  .then(({ tried, retired, failed, swept }) => {
+    console.log(
+      `retired ${retired}/${tried} import-time boot rows` +
+        (swept > 0 ? `, swept ${swept} stale row(s)` : "") +
+        (failed.length > 0 ? ` — ${failed.length} FAILED (${failed.join(", ")}), see [boot] alarms` : ""),
+    );
+  })
   .catch((error) => console.error("boot retirement failed", error));
 
 if (killed()) console.log("BOT_KILL_SWITCH=1 — crons will no-op until restarted");
