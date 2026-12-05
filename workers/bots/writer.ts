@@ -65,6 +65,20 @@ function clampPrice(price: number, previous: number | null): number {
   return price;
 }
 
+/**
+ * Which unique index a P2002 blamed. Postgres reports `target` as an array,
+ * some adapters as a bare string, and a few drop it entirely — so "no target"
+ * still means "a unique index fired", just not which one.
+ */
+function uniqueViolation(error: unknown): string[] | null {
+  const e = error as { code?: string; meta?: { target?: unknown } };
+  if (e?.code !== "P2002") return null;
+  const target = e.meta?.target;
+  if (Array.isArray(target)) return target.map(String);
+  if (typeof target === "string") return [target];
+  return [];
+}
+
 export async function runWriter() {
   const log = logger("writer");
   await log.start();
@@ -185,43 +199,70 @@ export async function runWriter() {
         }
         if (images.length < 2) log.warn("single image", { slug: data.sku ?? data.name });
 
-        const base = slugify(`${copy.title} ${data.sku ?? ""}`);
-        let slug = base || "product";
-        let suffix = 2;
-        while (await db.product.findUnique({ where: { slug } })) {
-          slug = `${base}-${suffix++}`;
+        // Slug is `@unique`, and "is it free? then insert" is a check-then-act
+        // race: two writers started in the same second both see nothing, both
+        // insert, and the loser's product is thrown away as a failed job. (That
+        // is not hypothetical — it is what the second supervisor exposed.) So
+        // the database decides: try the insert, and on P2002 take the next
+        // suffix. One query instead of the old lookahead-then-insert pair.
+        const base = slugify(`${copy.title} ${data.sku ?? ""}`) || "product";
+        let product: Awaited<ReturnType<typeof db.product.create>> | null = null;
+        let raced = false;
+        for (let attempt = 1; !product && !raced; attempt++) {
+          const slug = attempt === 1 ? base : `${base}-${attempt}`;
+          try {
+            product = await db.product.create({
+              data: {
+                slug,
+                name: copy.title.slice(0, 120),
+                description: copy.description,
+                price,
+                compareAtPrice: retail,
+                currency: "USD",
+                category: data.category,
+                images,
+                sku: data.sku,
+                brand: "Coach",
+                sourceUrl: job.sourceUrl,
+                sourceHash,
+                status: "DRAFT",
+                // A DRAFT with no stock reads as "Sold out" the second it is
+                // published, and the add-to-cart button stays disabled. Coach gives
+                // us no per-size stock we can trust, so imports arrive with a flat
+                // number (IMPORT_INVENTORY) until warden has a real source.
+                inventory: env.importInventory,
+                isNew: true,
+                agentId: "writer",
+                lastSyncedAt: new Date(),
+              },
+            });
+          } catch (error) {
+            const target = uniqueViolation(error);
+            if (!target) throw error;
+            // The other writer won the same bag. That is the dedupe gate working,
+            // not a failure — the product exists, so the queue row is done.
+            if (target.includes("sourceHash")) {
+              raced = true;
+              break;
+            }
+            // A different bag with the same title and no SKU. Past ~24 units the
+            // name is too generic to be useful as a slug, so fail loudly instead.
+            if (attempt >= 24) throw error;
+          }
         }
 
-        const product = await db.product.create({
-          data: {
-            slug,
-            name: copy.title.slice(0, 120),
-            description: copy.description,
-            price,
-            compareAtPrice: retail,
-            currency: "USD",
-            category: data.category,
-            images,
-            sku: data.sku,
-            brand: "Coach",
-            sourceUrl: job.sourceUrl,
-            sourceHash,
-            status: "DRAFT",
-            // A DRAFT with no stock reads as "Sold out" the second it is
-            // published, and the add-to-cart button stays disabled. Coach gives
-            // us no per-size stock we can trust, so imports arrive with a flat
-            // number (IMPORT_INVENTORY) until warden has a real source.
-            inventory: env.importInventory,
-            isNew: true,
-            agentId: "writer",
-            lastSyncedAt: new Date(),
-          },
-        });
+        if (raced) {
+          await db.scrapeQueue.update({ where: { id: job.id }, data: { status: "DONE" } });
+          log.counters.updated += 1;
+          log.info("already imported by a parallel writer", { sku: data.sku, name: data.name });
+          continue;
+        }
+        if (!product) continue;
 
         await db.priceSnapshot.create({ data: { productId: product.id, price } });
         await db.scrapeQueue.update({ where: { id: job.id }, data: { status: "DONE" } });
         log.counters.created += 1;
-        log.info("draft created", { slug, sku: data.sku });
+        log.info("draft created", { slug: product.slug, sku: data.sku });
       } catch (error) {
         await db.scrapeQueue.update({
           where: { id: job.id },

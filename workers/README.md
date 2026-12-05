@@ -132,6 +132,7 @@ If it exits after one product with no `writer crashed` line, run
 | Gate | Where | Effect |
 |---|---|---|
 | `Product.sourceHash @unique` | schema | the same bag cannot be imported twice |
+| `Product.slug @unique` | schema + `writer.ts` | a slug collision (P2002) is retried with `-2`, `-3`, … instead of failing the job; a `sourceHash` collision means another writer won the same bag, so the queue row is marked DONE |
 | `PRICE_SANITY_PCT` (default 0.4) | `writer.ts` | a parse off by >40 % is clamped, not published |
 | `status: "DRAFT"` | `writer.ts` | nothing goes live without a human or `PATCH /api/products` |
 | `IMPORT_INVENTORY` (default 25) | `writer.ts` | stock an imported row starts with; `0` leaves it unsellable |
@@ -226,9 +227,19 @@ So the remaining risk is concurrency, not long-held transactions. Levers:
   `P2024` now logs a distinct `[db] ALARM` instead of being reported as a cold
   start.
 
-`.env` as found uses the **direct** host, and eight bots on one direct endpoint
-is the steady-state shape of the original failure. Switching it is one variable
-(`WORKERS_DATABASE_URL`), not a code change.
+`.env` now sets `WORKERS_DATABASE_URL` to the **pooled** host, so eight bots share
+one multiplexed endpoint while `DATABASE_URL` stays direct for migrations and the
+app. The boot log says which one is in use:
+
+```
+[db] pool connect_timeout=10s pool_timeout=20s connection_limit=… from WORKERS_DATABASE_URL
+```
+
+If it says `from DATABASE_URL` and follows with the "uses the direct Neon
+endpoint" warning, the variable is missing or commented out. The pooler was once
+written off as dead here ("TCP refused") — it was not: the host resolves to the
+same three AWS IPs as the direct one and accepts 5432 as soon as this machine's
+DNS cache is clean (see the `ipconfig /flushdns` note below).
 
 Verified end to end on 2026-12-05 against the real database: eight `boot()` calls
 retire 8/8, a simulated killed-predecessor row is swept to `boot-swept`, and no
