@@ -1,0 +1,251 @@
+import { db } from "../lib/db.js";
+import { boot, logger } from "../lib/log.js";
+import { env, killed } from "../lib/env.js";
+import { isMain, sleep } from "../lib/limit.js";
+import { fetchSitemap, fetchText } from "../lib/fetch.js";
+
+// First statement, before the entrypoint check — see lib/log.ts `boot`.
+boot("scout");
+
+/**
+ * Scout — discovery half of the catalogue pair.
+ *
+ * Its only output is `ScrapeQueue` rows. It never touches `Product`, so a bad
+ * run can only ever produce a queue to throw away. Order of sources is
+ * cheapest-first: sitemaps (static XML) → new arrivals pages (secondary, and
+ * only when the sitemap produced nothing new).
+ */
+
+/** Coach style numbers: CY824, CDY80-B4MPL, CEN80. */
+const STYLE_IN_URL = /\/(?:products\/)?[a-z0-9-]*\/?([A-Z]{2,3}\d{2,4}(?:-[A-Z0-9]{2,6})?)\.html$/;
+
+/**
+ * The product sitemap, by name.
+ *
+ * `/sitemap_index.xml` lists six children (`sitemap_0-product.xml`,
+ * `sitemap_1-category.xml`, …). Filtering the *children* on a bag pattern
+ * matched none of them and discovery returned zero; the index is used only to
+ * resolve this one name to an absolute URL.
+ */
+const PRODUCT_SITEMAP = "sitemap_0-product.xml";
+
+export function looksLikeProduct(url: string): boolean {
+  if (!/\.html(\?.*)?$/.test(url)) return false;
+  if (/\/shop\/|\/search\/|\/account|\/checkout|wishlist/i.test(url)) return false;
+  return url.includes("/products/") || STYLE_IN_URL.test(url);
+}
+
+function normalise(url: string, base: string): string {
+  try {
+    const parsed = new URL(url, base);
+    parsed.search = "";
+    parsed.hash = "";
+    return parsed.toString();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Category scope for this round: bags only.
+ *
+ * Applied to the *product* URL, not to the child sitemap — none of the children
+ * is bag-scoped, so the only thing left to filter on is the product slug
+ * (`/products/signature-bag-charm/1635.html`).
+ */
+const PATH_FILTER = new RegExp(process.env.SCOUT_PATH_FILTER ?? "bag|purse|tote|crossbody", "i");
+
+type Candidate = { url: string; lastmod: string | null };
+
+/**
+ * The product sitemap, read as `{url, lastmod}` pairs.
+ *
+ * `lastmod` is the only freshness signal Coach gives us, and the writer needs
+ * it to decide the margin tier, so it travels with the URL instead of being
+ * thrown away with the `<url>` wrapper.
+ */
+async function fromSitemaps(log: ReturnType<typeof logger>): Promise<Candidate[]> {
+  const found = new Map<string, string | null>();
+
+  let child = `${env.coachBase}/${PRODUCT_SITEMAP}`;
+  try {
+    const index = await fetchSitemap(`${env.coachBase}/sitemap_index.xml`);
+    const locs = [...index.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => normalise(match[1], env.coachBase));
+    const named = locs.find((url) => url.endsWith(PRODUCT_SITEMAP));
+    log.info("sitemap index parsed", { children: locs.length, productSitemap: named ?? "fallback" });
+    if (named) child = named;
+  } catch (error) {
+    log.warn("sitemap index unreachable — trying the product sitemap directly", {
+      error: (error as Error).message,
+    });
+  }
+
+  let xml: string;
+  try {
+    xml = await fetchSitemap(child);
+  } catch (error) {
+    log.warn("product sitemap unreachable", { child, error: (error as Error).message });
+    return [];
+  }
+
+  for (const match of xml.matchAll(/<url>([\s\S]*?)<\/url>/g)) {
+    const block = match[1];
+    const loc = block.match(/<loc>([^<]+)<\/loc>/)?.[1];
+    if (!loc) continue;
+    const url = normalise(loc, env.coachBase);
+    if (!url) continue;
+    // Bags only (PATH_FILTER), and only URLs that look like a product.
+    if (!PATH_FILTER.test(url) || !looksLikeProduct(url)) continue;
+    const lastmod = block.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1] ?? null;
+    found.set(url, lastmod);
+  }
+
+  log.info("product sitemap parsed", { child, bags: found.size });
+
+  // Newest first: the fresh drops are the ones worth a thinner margin and the
+  // only ones that need to be looked at when the daily budget is small.
+  return [...found.entries()]
+    .map(([url, lastmod]) => ({ url, lastmod }))
+    .sort((a, b) => (b.lastmod ?? "").localeCompare(a.lastmod ?? ""));
+}
+
+/**
+ * Category pages, read through the fetch layer instead of a browser.
+ *
+ * The old version drove Playwright at four `/shop/...` pages, which answer 403
+ * to this IP — four 45-second timeouts that could only ever return nothing.
+ * Under `FETCH_EGRESS=jina` the same pages come back as HTML and the anchors
+ * are already in the markup. Secondary source: the sitemap covers the catalogue,
+ * this only catches what the sitemap is slow to publish.
+ */
+async function fromNewArrivals(log: ReturnType<typeof logger>): Promise<Candidate[]> {
+  const paths = ["/shop/women/new-arrivals", "/shop/women/bags/view-all"];
+  const found = new Map<string, string | null>();
+
+  for (const path of paths) {
+    try {
+      const html = await fetchText(`${env.coachBase}${path}`, "html");
+      for (const match of html.matchAll(/href=["']([^"']+\.html[^"']*)["']/gi)) {
+        const url = normalise(match[1], env.coachBase);
+        if (!url) continue;
+        // Same bag scope as the sitemap path, so arrivals cannot leak apparel in.
+        if (!PATH_FILTER.test(url) || !looksLikeProduct(url)) continue;
+        found.set(url, null);
+      }
+      log.info("arrivals parsed", { path, total: found.size });
+    } catch (error) {
+      log.warn("arrivals failed", { path, error: (error as Error).message });
+    }
+    await sleep(1000);
+  }
+
+  return [...found.entries()].map(([url, lastmod]) => ({ url, lastmod }));
+}
+
+/**
+ * URLs we already hold as products, or already queued — looked up in chunks so
+ * a 2,200-URL sitemap does not build one enormous `IN (…)`.
+ */
+async function alreadyKnown(urls: string[]): Promise<Set<string>> {
+  const skip = new Set<string>();
+  for (let i = 0; i < urls.length; i += 400) {
+    const slice = urls.slice(i, i + 400);
+    const [known, queued] = await Promise.all([
+      db.product.findMany({ where: { sourceUrl: { in: slice } }, select: { sourceUrl: true } }),
+      db.scrapeQueue.findMany({ where: { sourceUrl: { in: slice } }, select: { sourceUrl: true } }),
+    ]);
+    for (const row of known) if (row.sourceUrl) skip.add(row.sourceUrl);
+    for (const row of queued) skip.add(row.sourceUrl);
+  }
+  return skip;
+}
+
+export async function runScout() {
+  const log = logger("scout");
+  await log.start();
+  // Held until `finally` closes the run: finishing twice would overwrite the
+  // notes with null, and the reason a run found nothing is the interesting part.
+  let notes: string | undefined;
+
+  try {
+    if (killed()) {
+      log.warn("kill switch on");
+      notes = "kill switch on";
+      return;
+    }
+
+    const discovered = new Map<string, string | null>();
+    const candidates: Candidate[] = [...(await fromSitemaps(log)), ...(await fromNewArrivals(log))];
+    for (const candidate of candidates) {
+      if (!discovered.has(candidate.url)) discovered.set(candidate.url, candidate.lastmod);
+    }
+
+    log.info("discovered", { count: discovered.size });
+    if (discovered.size === 0) {
+      notes = "nothing discovered — sitemap blocked or empty";
+      return;
+    }
+
+    // Dedupe *before* the cap. Slicing first meant the same 200 oldest URLs —
+    // all already imported — consumed the whole budget on every run, so new
+    // bags queued after that window were never reached.
+    const urls = [...discovered.keys()];
+    const skip = await alreadyKnown(urls);
+
+    const fresh: Candidate[] = [];
+    for (const url of urls) {
+      if (skip.has(url)) {
+        log.counters.skipped += 1;
+        continue;
+      }
+      fresh.push({ url, lastmod: discovered.get(url) ?? null });
+      if (fresh.length >= env.maxPerRun) break;
+    }
+
+    log.info("new candidates", { fresh: fresh.length, known: skip.size });
+
+    for (const candidate of fresh) {
+      // `lastmod` rides along so Writer can pick the margin tier without a
+      // second request.
+      const payload = candidate.lastmod ? { lastmod: candidate.lastmod } : {};
+      try {
+        await db.scrapeQueue.create({ data: { sourceUrl: candidate.url, payload } });
+        log.counters.created += 1;
+      } catch {
+        // Unique violation: already queued. Give a failed job its remaining
+        // retries instead of blacklisting the URL forever — the first run
+        // under a blocked egress marked hundreds of rows FAILED.
+        const existing = await db.scrapeQueue.findUnique({ where: { sourceUrl: candidate.url } });
+        if (existing && existing.status === "FAILED" && existing.attempts < 3) {
+          await db.scrapeQueue.update({
+            where: { id: existing.id },
+            data: { status: "PENDING", error: null, payload },
+          });
+          log.counters.updated += 1;
+        } else {
+          log.counters.skipped += 1;
+        }
+      }
+    }
+
+    log.info("queued", {
+      created: log.counters.created,
+      requeued: log.counters.updated,
+      skipped: log.counters.skipped,
+    });
+    notes = `queued ${log.counters.created} new product URLs`;
+  } catch (error) {
+    // Rethrown so the process exits non-zero: a bot that crashes must not look
+    // like a bot that had nothing to do.
+    log.error("scout crashed", (error as Error).message);
+    throw error;
+  } finally {
+    await log.finish(notes);
+  }
+}
+
+if (isMain()) {
+  runScout()
+    .then(() => process.exit(0))
+    .catch(() => process.exit(1));
+}

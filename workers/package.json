@@ -1,0 +1,40 @@
+{
+  "name": "coach-workers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The six robots. Runs on a VPS (needs Chromium + a long-lived cron), not on Vercel.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsx watch index.ts",
+    "scout": "tsx bots/scout.ts",
+    "writer": "tsx bots/writer.ts",
+    "pseo": "tsx bots/pseo.ts",
+    "indexer": "tsx bots/indexer.ts",
+    "merchant": "tsx bots/merchant.ts",
+    "closer": "tsx bots/closer.ts",
+    "warden": "tsx bots/warden.ts",
+    "amplifier": "tsx bots/amplifier.ts",
+    "prisma:generate": "prisma generate"
+  },
+  "prisma": {
+    "schema": "../prisma/schema.prisma"
+  },
+  "dependencies": {
+    "cloudinary": "^2.10.0",
+    "decimal.js": "^10.4.3",
+    "dotenv": "^16.4.7",
+    "googleapis": "^144.0.0",
+    "node-cron": "^3.0.3",
+    "playwright": "^1.49.1",
+    "resend": "^4.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "@types/node-cron": "^3.0.11",
+    "prisma": "^6.19.3",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

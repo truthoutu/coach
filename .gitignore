@@ -1,0 +1,60 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+# No leading slash: `workers/` is its own workspace with its own install, and a
+# root-only rule leaves ~40k files of it trackable.
+node_modules/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# compiled workers (npm run build in workers/)
+/workers/dist/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# ...but keep the template tracked so contributors can copy it
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# local build/dev logs
+*.log
+build.err
+dev.err
+server.err
+npm-install.err
+
+# helper scripts
+audit_*.py
+install-next-retry.cmd

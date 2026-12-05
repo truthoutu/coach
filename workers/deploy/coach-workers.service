@@ -1,0 +1,19 @@
+[Unit]
+Description=Coach agents (6 bots)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/coach/workers
+EnvironmentFile=/srv/coach/workers/.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=always
+RestartSec=15
+# Playwright + a few hundred MB of Chromium: cap it so a leak cannot take the box.
+MemoryMax=1G
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

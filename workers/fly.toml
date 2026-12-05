@@ -1,0 +1,47 @@
+# Fly.io configuration for Coach Workers
+# No HTTP service needed - this is a cron worker
+
+app = "coach-workers"
+primary_region = "iad"  # Change to region closest to your Neon database
+
+# Use custom Dockerfile
+[build]
+  dockerfile = "Dockerfile"
+
+# Worker process (no web server)
+[processes]
+  worker = "node dist/index.js"
+
+# VM configuration - 1GB RAM for Playwright
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
+
+# Deployment strategy
+[deploy]
+  strategy = "immediate"
+
+# Environment variables (non-sensitive)
+[env]
+  NODE_ENV = "production"
+  PUBLIC_BASE_URL = "https://www.worldcoach.online"
+  APP_BASE_URL = "https://www.worldcoach.online"
+  CLOUDINARY_CLOUD_NAME = "ol5yhqvr"
+  CLOUDINARY_FOLDER = "coach/catalog"
+  COACH_BASE = "https://www.coach.com"
+  SCRAPE_DELAY_MS = "3500"
+  SCRAPE_MAX_PER_RUN = "200"
+  SCRAPE_CONCURRENCY = "2"
+  HEADLESS = "1"
+  LLM_BASE_URL = "https://api.venice.ai/api/v1"
+  LLM_MODEL = "llama-3.3-70b"
+  MAIL_FROM = "orders@worldcoach.online"
+  MAX_NEW_PER_DAY = "150"
+  BOT_KILL_SWITCH = "0"
+  GOOGLE_INDEXING_ENABLED = "0"
+
+# No HTTP service - this is a background worker
+# If you need health checks, uncomment and add a simple HTTP server
+# [[services]]
+#   internal_port = 8080
+#   protocol = "tcp"

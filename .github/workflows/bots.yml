@@ -1,0 +1,268 @@
+name: Coach Worker Bots
+
+# This workflow runs all bots EXCEPT Scout
+# Scout runs on your Windows PC (Nigerian IP is trusted by Akamai)
+# These bots process the queue Scout fills
+
+on:
+  schedule:
+    # Writer: Every 5 minutes (processes ScrapeQueue)
+    - cron: '*/5 * * * *'
+    
+    # pSEO: Daily at 3:15 AM UTC (generates landing pages)
+    - cron: '15 3 * * *'
+    
+    # Indexer: Every hour at :40 (pings IndexNow, Google Indexing API)
+    - cron: '40 * * * *'
+    
+    # Merchant: Every 6 hours (syncs to Google Merchant Center)
+    - cron: '0 */6 * * *'
+    
+    # Closer: Every hour at :10 (cart recovery, price alerts)
+    - cron: '10 * * * *'
+  
+  # Allow manual trigger for testing
+  workflow_dispatch:
+    inputs:
+      bot:
+        description: 'Which bot to run'
+        required: true
+        type: choice
+        options:
+          - writer
+          - pseo
+          - indexer
+          - merchant
+          - closer
+          - all
+
+env:
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+  AGENT_API_KEY: ${{ secrets.AGENT_API_KEY }}
+  PUBLIC_BASE_URL: https://www.worldcoach.online
+  APP_BASE_URL: https://www.worldcoach.online
+  CLOUDINARY_CLOUD_NAME: ol5yhqvr
+  CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+  CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+  CLOUDINARY_FOLDER: coach/catalog
+  LLM_BASE_URL: https://api.venice.ai/api/v1
+  LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+  LLM_MODEL: llama-3.3-70b
+  MAIL_FROM: orders@worldcoach.online
+  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+  MAX_NEW_PER_DAY: 150
+  BOT_KILL_SWITCH: 0
+  GOOGLE_INDEXING_ENABLED: 0
+  INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+  GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+  GOOGLE_MERCHANT_ID: ${{ secrets.GOOGLE_MERCHANT_ID }}
+
+jobs:
+  # Bot 4: Writer (processes scraped products)
+  writer:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.bot == 'writer' || github.event.inputs.bot == 'all'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: workers/package-lock.json
+      
+      - name: Install dependencies
+        working-directory: workers
+        run: npm ci
+      
+      - name: Generate Prisma Client
+        working-directory: workers
+        run: npx prisma generate
+      
+      - name: Build TypeScript
+        working-directory: workers
+        run: npm run build
+      
+      - name: Install Playwright Chromium
+        working-directory: workers
+        run: npx playwright install --with-deps chromium
+      
+      - name: Run Writer Bot
+        working-directory: workers
+        run: npm run writer
+      
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: writer-logs-${{ github.run_number }}
+          path: workers/logs/
+          retention-days: 7
+
+  # Bot 1: pSEO (generates landing pages)
+  pseo:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.bot == 'pseo' || github.event.inputs.bot == 'all'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: workers/package-lock.json
+      
+      - name: Install dependencies
+        working-directory: workers
+        run: npm ci
+      
+      - name: Generate Prisma Client
+        working-directory: workers
+        run: npx prisma generate
+      
+      - name: Build TypeScript
+        working-directory: workers
+        run: npm run build
+      
+      - name: Run pSEO Bot
+        working-directory: workers
+        run: npm run pseo
+      
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pseo-logs-${{ github.run_number }}
+          path: workers/logs/
+          retention-days: 7
+
+  # Bot 2: Indexer (submits URLs to search engines)
+  indexer:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.bot == 'indexer' || github.event.inputs.bot == 'all'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: workers/package-lock.json
+      
+      - name: Install dependencies
+        working-directory: workers
+        run: npm ci
+      
+      - name: Generate Prisma Client
+        working-directory: workers
+        run: npx prisma generate
+      
+      - name: Build TypeScript
+        working-directory: workers
+        run: npm run build
+      
+      - name: Run Indexer Bot
+        working-directory: workers
+        run: npm run indexer
+      
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: indexer-logs-${{ github.run_number }}
+          path: workers/logs/
+          retention-days: 7
+
+  # Bot 5: Merchant (syncs to Google Merchant Center)
+  merchant:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.bot == 'merchant' || github.event.inputs.bot == 'all'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: workers/package-lock.json
+      
+      - name: Install dependencies
+        working-directory: workers
+        run: npm ci
+      
+      - name: Generate Prisma Client
+        working-directory: workers
+        run: npx prisma generate
+      
+      - name: Build TypeScript
+        working-directory: workers
+        run: npm run build
+      
+      - name: Run Merchant Bot
+        working-directory: workers
+        run: npm run merchant
+      
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: merchant-logs-${{ github.run_number }}
+          path: workers/logs/
+          retention-days: 7
+
+  # Bot 6: Closer (cart recovery, emails)
+  closer:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.bot == 'closer' || github.event.inputs.bot == 'all'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: workers/package-lock.json
+      
+      - name: Install dependencies
+        working-directory: workers
+        run: npm ci
+      
+      - name: Generate Prisma Client
+        working-directory: workers
+        run: npx prisma generate
+      
+      - name: Build TypeScript
+        working-directory: workers
+        run: npm run build
+      
+      - name: Run Closer Bot
+        working-directory: workers
+        run: npm run closer
+      
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: closer-logs-${{ github.run_number }}
+          path: workers/logs/
+          retention-days: 7

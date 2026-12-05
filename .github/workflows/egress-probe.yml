@@ -1,0 +1,53 @@
+name: egress-probe
+
+# THROWAWAY. Answers one question: does an Azure (GitHub-hosted) egress reach
+# coach.com, or does Akamai 403 it like the NG residential IP? Delete after use.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Who am I
+        run: |
+          echo "egress IP: $(curl -sS --max-time 20 https://api.ipify.org)"
+          curl -sS --max-time 20 https://ipinfo.io/json | head -c 300 || true
+          echo
+
+      - name: Sitemap index
+        run: |
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          echo "--- status ---"
+          curl -sS -o /tmp/idx.xml -w 'HTTP %{http_code} bytes=%{size_download}\n' \
+            --max-time 30 -A "$UA" https://www.coach.com/sitemap_index.xml
+          echo "--- first 400 bytes ---"
+          head -c 400 /tmp/idx.xml || true
+          echo
+          echo "--- loc count ---"
+          grep -o '<loc>' /tmp/idx.xml | wc -l || echo 0
+
+      - name: Product sitemap
+        run: |
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          curl -sS -o /tmp/prod.xml -w 'HTTP %{http_code} bytes=%{size_download}\n' \
+            --max-time 60 -A "$UA" https://www.coach.com/sitemap_0-product.xml
+          echo "loc count: $(grep -o '<loc>' /tmp/prod.xml | wc -l)"
+          echo "first loc: $(grep -o '<loc>[^<]*' /tmp/prod.xml | head -1)"
+
+      - name: Product page (JSON-LD)
+        run: |
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          curl -sS -o /tmp/pdp.html -w 'HTTP %{http_code} bytes=%{size_download}\n' \
+            --max-time 45 -A "$UA" https://www.coach.com/products/signature-bag-charm/1635.html
+          echo "ld+json blocks: $(grep -o 'application/ld+json' /tmp/pdp.html | wc -l)"
+          echo "products links: $(grep -o '/products/' /tmp/pdp.html | wc -l)"
+          echo "PT shell?      $(grep -c 'COACH PT' /tmp/pdp.html || true)"
+          echo "--- Product JSON-LD present? ---"
+          grep -o '"@type":"Product"' /tmp/pdp.html | head -3 || echo "none"
+
+      - name: Image CDN (scene7)
+        run: |
+          curl -sS -o /dev/null -w 'scene7 HTTP %{http_code} bytes=%{size_download}\n' \
+            --max-time 30 'https://coach.scene7.com/is/image/Coach/1635_b4b4_a0?$desktopProduct$'

@@ -1,0 +1,413 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  name          String
+  description   String?
+  price         Decimal   @db.Decimal(10, 2)
+  compareAtPrice Decimal? @db.Decimal(10, 2)
+  currency      String    @default("EUR")
+  category      String    @default("Bags")
+  subcategory   String?
+  gender        String    @default("Unisex")
+  collection    String?
+  images        String[]
+  sku           String?
+  inventory     Int       @default(0)
+  isNew         Boolean   @default(false)
+  isFeatured    Boolean   @default(false)
+  status        String    @default("ACTIVE")
+  brand         String    @default("Coach")
+  sourceUrl     String?
+  sourceHash    String?   @unique
+  gtin          String?
+  lastSyncedAt  DateTime?
+  agentId       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  orderItems    OrderItem[]
+  badges        ProductBadge[]
+  priceCampaigns ProductPriceCampaign[]
+  priceSnapshots PriceSnapshot[]
+
+  @@index([sku])
+  @@index([status])
+  @@index([sourceUrl])
+}
+
+model Campaign {
+  id           String   @id @default(cuid())
+  title        String
+  subtitle     String?
+  image        String
+  link         String   @default("#")
+  isFeatured   Boolean  @default(false)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model NewsletterSubscription {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  consent   Boolean  @default(false)
+  source    String   @default("footer")
+  createdAt DateTime @default(now())
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  name      String?
+  email     String?
+  message   String
+  createdAt DateTime @default(now())
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CARD
+  BITCOIN
+  ZELLE
+  CHIME
+  CASHAPP
+  GIFT_CARD
+  // Legacy value still present in the database enum. No code path writes it,
+  // but dropping it from the Postgres enum would fail the migration outright
+  // if any historical Order row still carries it — so it stays declared here.
+  APPLE_PAY
+}
+
+enum GiftCardStatus {
+  SUBMITTED
+  VERIFIED
+  REJECTED
+}
+
+model GiftCardSubmission {
+  id            String         @id @default(cuid())
+  orderId       String
+  brand         String
+  codeEncrypted String
+  codeLast4     String
+  pinEncrypted  String?
+  claimedValue  Decimal?       @db.Decimal(10, 2)
+  status        GiftCardStatus @default(SUBMITTED)
+  reviewNotes   String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  order         Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+model OrderMessage {
+  id             String       @id @default(cuid())
+  orderId        String
+  senderRole     SenderRole   @default(CUSTOMER)
+  body           String
+  readByAdmin    Boolean      @default(false)
+  readByCustomer Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  order Order @relation("OrderOrderMessages", fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([createdAt])
+}
+
+enum SenderRole {
+  CUSTOMER
+  ADMIN
+}
+
+model Order {
+  id                 String               @id @default(cuid())
+  number             String               @unique
+  customerName       String
+  email              String
+  phone              String?
+  address            String
+  city               String
+  postalCode         String
+  country            String
+  itemsTotal         Decimal              @db.Decimal(10, 2)
+  shippingCost       Decimal              @default(0) @db.Decimal(10, 2)
+  taxTotal           Decimal              @default(0) @db.Decimal(10, 2)
+  total              Decimal              @db.Decimal(10, 2)
+  currency           String               @default("EUR")
+  status             OrderStatus          @default(PENDING_PAYMENT)
+  paymentMethod      PaymentMethod
+  notes              String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  paymentImage       String?
+  paymentNote        String?
+  customerPaidAt     DateTime?
+  giftCardSubmission GiftCardSubmission[]
+  items              OrderItem[]
+  orderMessages     OrderMessage[] @relation("OrderOrderMessages")
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String?
+  name      String
+  sku       String?
+  price     Decimal @db.Decimal(10, 2)
+  currency  String  @default("EUR")
+  quantity  Int
+  image     String?
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id])
+}
+
+model ProductBadge {
+  id        String     @id @default(cuid())
+  productId String
+  type      BadgeType
+  source    String
+  createdAt DateTime   @default(now())
+  expiresAt DateTime?
+
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, type])
+}
+
+model PriceCampaign {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  discountPct Int
+  startDate   DateTime
+  endDate     DateTime
+  isActive    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products    ProductPriceCampaign[]
+}
+
+model ProductPriceCampaign {
+  id             String       @id @default(cuid())
+  campaignId     String
+  productId      String
+  originalPrice  Decimal      @db.Decimal(10, 2)
+  salePrice      Decimal      @db.Decimal(10, 2)
+  compareAtPrice Decimal      @db.Decimal(10, 2)
+
+  campaign       PriceCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  product        Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, productId])
+}
+
+enum BotType {
+  CATALOG
+  MERCHANDISING
+  PRICING
+  ORDER_OPS
+  SUPPORT
+  PARITY
+  IMPORT
+  FULFILMENT
+  MARGIN
+}
+
+enum BotRunStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  NEEDS_REVIEW
+  CANCELLED
+}
+
+enum BadgeType {
+  SOLD_OUT
+  ALMOST_GONE
+  TOP_RATED
+  NEW_ARRIVAL
+  BESTSELLER
+  SALE
+}
+
+model BotRun {
+  id        String       @id @default(cuid())
+  type      BotType
+  status    BotRunStatus @default(QUEUED)
+  trigger   String
+  summary   String?
+  details   Json?
+  startedAt DateTime?
+  finishedAt DateTime?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model BotSetting {
+  id        String   @id @default(cuid())
+  type      BotType  @unique
+  enabled   Boolean  @default(true)
+  schedule  String?
+  config    Json?
+  lastRunAt DateTime?
+  nextRunAt DateTime?
+  updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Agent layer — the 6 robots. See BOTS_6_ROBOTS_PLAN.md.
+//
+// Publish gate: `Product.status` stays a String on purpose. "ACTIVE" is the
+// canonical live status (6 existing queries read it); "DRAFT" is the staging
+// status every writer bot emits; "LIVE" is accepted as an alias.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum QueueStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  SKIPPED
+}
+
+enum PageType {
+  PRODUCT
+  COLLECTION
+  PRICE_BAND
+  COMPARE
+  GUIDE
+}
+
+/// Producer → consumer queue. Scout fills it, Writer drains it.
+model ScrapeQueue {
+  id        String      @id @default(cuid())
+  sourceUrl String      @unique
+  status    QueueStatus @default(PENDING)
+  payload   Json?
+  error     String?
+  attempts  Int         @default(0)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// One row per bot execution. This is what /admin/agents reads.
+model AgentRun {
+  id         String    @id @default(cuid())
+  bot        String
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  created    Int       @default(0)
+  updated    Int       @default(0)
+  skipped    Int       @default(0)
+  errors     Int       @default(0)
+  notes      String?
+
+  @@index([bot, startedAt])
+}
+
+/// Query → page intent. Radar output, PSEO input.
+model KeywordTarget {
+  id         String   @id @default(cuid())
+  phrase     String   @unique
+  locale     String   @default("en-US")
+  volume     Int?
+  difficulty Int?
+  pageSlug   String?
+  createdAt  DateTime @default(now())
+
+  @@index([locale])
+}
+
+/// A programmatically generated, indexable page.
+model LandingPage {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  type      PageType
+  title     String
+  metaTitle String
+  metaDesc  String
+  intro     String?
+  blocks    Json
+  status    String   @default("DRAFT")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([type])
+}
+
+/// Price history. Feeds price-drop alerts and the ±40% sanity gate.
+model PriceSnapshot {
+  id        String   @id @default(cuid())
+  productId String
+  price     Decimal  @db.Decimal(10, 2)
+  at        DateTime @default(now())
+
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, at])
+}
+
+/// "Tell me if it drops below X."
+model PriceWatch {
+  id        String   @id @default(cuid())
+  productId String
+  email     String
+  threshold Decimal  @db.Decimal(10, 2)
+  notified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@index([notified])
+}
+
+/// Captured cart. The client cart lives in localStorage, so the server only
+/// learns about it when an email is captured — this is the recovery hook.
+model CartLead {
+  id        String   @id @default(cuid())
+  email     String
+  items     Json
+  stage     Int      @default(0)
+  recovered Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([recovered, stage, updatedAt])
+}
+
+/// Verified purchase review. `published` gates the aggregateRating JSON-LD.
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  author    String
+  rating    Int
+  body      String
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([productId, published])
+}

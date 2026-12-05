@@ -1,0 +1,645 @@
+@import "tailwindcss";
+
+/* ────────────────────────────────────────────────────────────────────────────
+   COACH — Luxury fashion design tokens
+   A restrained, editorial, image-driven system inspired by premium fashion
+   houses: white space, black ink, hairline rules, tracked uppercase labels.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+@theme inline {
+  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  /* Reference storefront reads as a transitional serif at headline sizes. */
+  --font-serif: Georgia, "Times New Roman", Times, serif;
+
+  --color-ink: #2e2e2e;
+  --color-ink-soft: #4a4a4a;
+  --color-muted: #757575;
+  --color-hairline: #d8d8d8;
+  --color-paper: #ffffff;
+  --color-canvas: #f5f5f5;
+  --color-plp: #f3f3f3;
+  --color-sale: #CC0000;
+  --color-alert: #a8231a;
+  /* Promotion savings copy on the product page ("Save €70 — 13% off"). */
+  --color-promo: #0b7a3b;
+
+  /* Storefront chrome */
+  --color-onyx: #303030;      /* charcoal header bar */
+  --color-onyx-deep: #000000; /* promo / announcement band */
+  --color-shop: #efefef;      /* product grid backdrop */
+  --color-line: #dcdcd8;      /* footer & consent hairlines */
+
+  --tracking-nav: 0.12em;
+  --tracking-label: 0.16em;
+
+  --radius-pill: 999px;
+}
+
+/* Pill-shaped container for filter pills / swatch rings / popover
+   panels — visually identical to a full ellipse but named for its
+   actual purpose so the design-audit token list can stay clean. */
+.rounded-pill { border-radius: var(--radius-pill); }
+
+:root {
+  --background: #ffffff;
+  --foreground: #2e2e2e;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Homepage reference canvas: a narrow editorial sheet surrounded by warm brown
+   on larger screens, while remaining edge-to-edge on phones. */
+.storefront-shell {
+  width: 100%;
+  min-height: 100dvh;
+  background: #503522;
+}
+
+@media (min-width: 640px) {
+  .storefront-shell {
+    width: min(500px, calc(100% - 48px));
+    margin-inline: auto;
+  }
+}
+
+.home-hero,
+.home-editorial,
+.home-newsletter-promo {
+  width: 100%;
+  background: #fff;
+}
+
+.home-hero__image {
+  position: relative;
+  aspect-ratio: 500 / 830;
+  overflow: hidden;
+}
+
+.home-hero__shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.5), transparent 43%);
+}
+
+.home-hero__copy {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 0 14px 62px;
+  color: #fff;
+}
+
+.home-hero__copy h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 5vw, 2rem);
+  font-weight: 750;
+  line-height: 1.05;
+}
+
+.home-hero__copy p {
+  margin: 10px 0 0;
+  font-size: clamp(1rem, 3.5vw, 1.25rem);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.home-hero__links {
+  display: flex;
+  gap: 28px;
+  margin-top: 28px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.home-hero__links a,
+.home-newsletter-promo a,
+.home-tile span { text-decoration: underline; text-underline-offset: 5px; }
+
+.home-editorial > h2 {
+  margin: 0;
+  padding: 28px 12px 46px;
+  text-align: center;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: clamp(1.55rem, 6vw, 2rem);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.home-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  background: #fff;
+}
+
+.home-tile {
+  position: relative;
+  display: block;
+  min-width: 0;
+  aspect-ratio: 1 / 1.5;
+  overflow: hidden;
+  background: #e9dfd1;
+}
+
+.home-tile--wide {
+  grid-column: 1 / -1;
+  aspect-ratio: 500 / 2.05;
+}
+
+.home-tile span {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 30px;
+  text-align: center;
+  color: #fff;
+  font-size: 0.95rem;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  line-height: 1;
+}
+
+.home-newsletter-promo {
+  position: relative;
+  aspect-ratio: 500 / 285;
+  overflow: hidden;
+  border-top: 5px solid #fff;
+}
+
+.home-newsletter-promo a {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 30px;
+  text-align: center;
+  color: #111;
+  font-size: 1rem;
+}
+
+/* ── Typography helpers ────────────────────────────────────────────────────── */
+
+.font-serif {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+}
+
+/* Small tracked uppercase label — navigation, eyebrows, buttons */
+.text-label {
+  font-size: 0.6875rem; /* 11px */
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+/* Editorial serif headline — storytelling sections */
+.headline-serif {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+}
+
+/* Heavier cut for promotional headlines ("Black Friday Sale") */
+.headline-serif-bold {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  line-height: 1.08;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Wordmark ──────────────────────────────────────────────────────────────── */
+
+.wordmark {
+  font-family: var(--font-serif), Georgia, serif;
+  text-transform: uppercase;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  /* Compensate for trailing tracking so the mark reads optically centered */
+  margin-right: -0.32em;
+}
+
+/* Wordmark inside the white header card — heavier and tighter, the way a
+   house monogram reads at 16–22px. */
+.wordmark-card {
+  font-family: var(--font-serif);
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin-right: -0.12em;
+}
+
+/* Persistent editorial underline — used for "Shop Now", "Shop All",
+   "Shop Favourites" links that sit on top of imagery or grey grounds. */
+.link-rule {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  transition: text-decoration-thickness 0.15s ease, opacity 0.2s ease;
+}
+.link-rule:hover,
+.link-rule:focus-visible {
+  text-decoration-thickness: 2px;
+}
+
+/* ── Interactive primitives ────────────────────────────────────────────────── */
+
+.link-underline {
+  position: relative;
+  overflow: hidden;
+  display: inline-block;
+}
+.link-underline::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: currentColor;
+  transform: translateX(101%);
+  transition: transform 0.35s cubic-bezier(0.25, 0.6, 0.3, 1);
+}
+.link-underline:hover::after,
+.link-underline:focus-visible::after,
+.link-underline[data-active="true"]::after {
+  transform: translateX(0);
+}
+
+/* Primary button — rectangular black, uppercase, tracked */
+.btn-primary {
+  border-radius: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: #2e2e2e;
+  color: #ffffff;
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 500;
+  padding: 0.9375rem 2.25rem;
+  border: 1px solid #2e2e2e;
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+  cursor: pointer;
+}
+.btn-primary:hover {
+  background: #333333;
+  border-color: #333333;
+}
+.btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Secondary button — hairline outline */
+.btn-outline {
+  border-radius: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: transparent;
+  color: #2e2e2e;
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 500;
+  padding: 0.9375rem 2.25rem;
+  border: 1px solid #2e2e2e;
+  transition: background-color 0.25s ease, color 0.25s ease;
+  cursor: pointer;
+}
+.btn-outline:hover {
+  background: #2e2e2e;
+  color: #ffffff;
+}
+.btn-outline:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.checkout-input {
+  width: 100%;
+  border: 1px solid var(--color-hairline);
+  background: #fff;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: var(--color-ink);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.checkout-input:focus {
+  border-color: var(--color-ink);
+}
+
+.checkout-page section { margin-top: 1.35rem; }
+.checkout-page h2 {
+  margin-bottom: .65rem;
+  border-bottom: 1px solid #000;
+  padding-bottom: .3rem;
+  font-size: .9375rem;
+  font-weight: 700;
+}
+.checkout-page .checkout-input {
+  display: block;
+  height: 2.25rem;
+  border: 1px solid #999;
+  border-radius: 0;
+  padding: .25rem .6rem;
+  font: inherit;
+}
+.checkout-page .checkout-input:focus { outline: 2px solid #111; outline-offset: 1px; }
+.checkout-page input[type="radio"] { accent-color: #000; }
+
+/* ── Utilities ─────────────────────────────────────────────────────────────── */
+
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Accessible focus state, consistent across the storefront */
+:focus-visible {
+  outline: 2px solid #2e2e2e;
+  outline-offset: 2px;
+}
+
+::selection {
+  background: #2e2e2e;
+  color: #ffffff;
+}
+
+/* ── Brand switcher tabs ─────────────────────────────────────────────────── */
+
+/* The active brand tab is a white plank with rounded top corners that sits on
+   the bottom edge of the charcoal bar. Where its side meets that edge the white
+   bends *outward* through a concave fillet (an "inverted" / negative radius), so
+   the tab reads as part of the chrome rather than a floating button.
+
+   Each 12×12 pseudo-element covers the square up/outboard of the tab's bottom
+   corner. A radial gradient centred on the corner *away* from the tab keeps that
+   corner dark and paints white only in the sliver nearest the tab, whose arc is
+   the fillet. */
+.brand-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 49px;
+  white-space: nowrap;
+  color: #fff;
+  transition:
+    background-color 0.2s ease-out,
+    color 0.2s ease-out,
+    opacity 0.2s ease-out;
+}
+
+.brand-tab:not([data-active="true"]):hover {
+  opacity: 0.72;
+}
+
+.brand-tab[data-active="true"] {
+  border-radius: 8px 8px 0 0;
+  background-color: #fff;
+  color: #111;
+}
+
+.brand-tab[data-active="true"]::before,
+.brand-tab[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+
+.brand-tab[data-active="true"]::before {
+  left: -12px;
+  background: radial-gradient(
+    circle at 0 0,
+    rgba(255, 255, 255, 0) 0 11px,
+    #fff 12px
+  );
+}
+
+.brand-tab[data-active="true"]::after {
+  right: -12px;
+  background: radial-gradient(
+    circle at 100% 0,
+    rgba(255, 255, 255, 0) 0 11px,
+    #fff 12px
+  );
+}
+
+/* Heavy + tracked serif logotype shared by both tabs */
+.brand-tab-mark {
+  display: inline-flex;
+  align-items: baseline;
+  line-height: 1;
+  font-family: var(--font-serif);
+  text-transform: uppercase;
+}
+
+/* ── Editorial sheet: full-bleed, borderless composition ──────────────────── */
+
+/* One flat ground. Every band on the homepage (the hero's pagination strip,
+   the product band, the category band) paints this same colour and runs the
+   full width of the viewport, so stacked sections read as a single continuous
+   sheet instead of a stack of framed panels. */
+.sheet {
+  width: 100%;
+  max-width: none;
+  background-color: var(--color-shop);
+}
+
+/* A tile is a photograph and nothing else: no plate, border, radius, shadow or
+   margin. The image inside is cropped to fill it edge to edge, so the ground is
+   never visible beside an image and no "card" can appear. */
+.image-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: transparent;
+}
+
+/* Escape hatch for assets that *do* carry a baked flat backdrop (a packshot
+   shot on white). Multiply resolves their white to the sheet colour, so the
+   photograph continues into the ground instead of sitting on a plate.
+
+   Only valid when the baked backdrop is LIGHTER than the ground and the subject
+   is darker — multiply can darken, never lighten. That is why it is opt-in per
+   tile and never global: on a dark or environmental photo it just greys the
+   whole image instead of revealing the ground. */
+.image-tile--merge img {
+  mix-blend-mode: multiply;
+}
+
+/* Respect reduced-motion preferences for non-Framer CSS transitions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+.catalog-list, .catalog-detail {
+  --retail-canvas: #efefef;
+  --retail-panel: #f6f6f6;
+  color: #000;
+  background: var(--retail-canvas);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+.product-information { background: var(--retail-panel); }
+.product-specs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.25rem 1rem; }
+.product-specs dt { font-weight: 700; text-decoration: underline; }
+.product-specs dd { overflow-wrap: anywhere; white-space: pre-line; }
+@media (prefers-reduced-motion: reduce) {
+  .catalog-list *, .catalog-detail * { transition-duration: 0s !important; animation-duration: 0s !important; }
+}
+
+.card-track, .category-track, .filter-chips {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.card-track { scroll-snap-type: x mandatory; }
+.category-nav { margin-inline: clamp(.75rem, 3vw, 2.5rem); }
+.category-track { gap: .7rem; scroll-snap-type: x proximity; }
+.category-track button {
+  flex: 0 0 clamp(5.3rem, 23vw, 8rem);
+  scroll-snap-align: start;
+  padding: .3rem .2rem .6rem;
+  font-size: .875rem;
+  line-height: 1.3;
+}
+.category-track button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .25em; }
+.category-progress { height: 3px; background: #ddd; margin-top: .5rem; }
+.category-progress span { display: block; width: 60%; height: 100%; background: #777; }
+.catalog-toolbar { padding: clamp(1.5rem, 5vw, 3rem) clamp(.75rem, 3vw, 2.5rem); border-bottom: 1px solid #e3e3e3; }
+.filter-trigger, .filter-chips button { background: white; border-radius: 999px; }
+.filter-trigger { display: inline-flex; align-items: center; gap: .5rem; margin-block: 1.4rem 1rem; padding: .6rem 1rem; font-size: .8rem; }
+.filter-chips { min-width: 0; flex: 1; gap: .5rem; }
+.filter-chips button { flex: none; border: 1px solid #ddd; padding: .65rem 1rem; font-size: .9rem; }
+.catalog-sort { display: flex; align-items: center; gap: .25rem; font-size: .875rem; }
+.catalog-sort select { font-weight: 600; max-width: 9.5em; }
+.catalog-filter-dialog { position: fixed; inset: 0; margin: auto; width: min(92vw, 30rem); max-height: 80dvh; overflow-y: auto; padding: 1.5rem; background: #fff; }
+.catalog-filter-dialog::backdrop { background: #0006; }
+.catalog-filter-dialog fieldset { margin-block: 1.2rem; display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.catalog-filter-dialog legend { margin-bottom: .5rem; font-weight: bold; }
+.catalog-filter-dialog input { accent-color: black; }
+@media (min-width: 768px) {
+  .category-progress { display: none; }
+  .category-track { scrollbar-width: thin; }
+}
+
+.gallery-zoom { inset: 0; margin: auto; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; background: #efefef; overflow: auto; }
+
+.collection-grid {
+  --grid-gutter: clamp(.6rem, 2.8vw, 2.5rem);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(2.5rem, 8vw, 5rem) clamp(.65rem, 2vw, 2rem);
+  padding: .6rem var(--grid-gutter) 0;
+}
+.collection-grid .card-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .65rem;
+  padding: .55rem .1rem 0;
+}
+.collection-grid .card-caption h3 {
+  font-size: clamp(.9375rem, 3.7vw, 1.0625rem);
+  line-height: 1.28;
+  font-weight: 500;
+  min-height: 2.56em;
+  width: 100%;
+}
+.collection-grid .card-caption h3 a {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.collection-grid .card-caption p {
+  margin: 0;
+  font-size: .9375rem;
+  font-weight: 600;
+}
+.collection-grid .card-caption ul { flex-wrap: wrap; margin: 0; }
+.collection-grid .card-caption li:has(img) { width: 1.7rem; height: 1.7rem; border-radius: 50%; }
+.collection-grid .card-caption del { font-weight: 400; }
+.collection-grid .card-detail-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: .5rem 1.4rem;
+  border: 1px solid #e3e3e3;
+  border-radius: 999px;
+  background: white;
+  font-size: .875rem;
+}
+.collection-grid .card-detail-link:hover { border-color: #aaa; }
+.collection-grid .card-badges {
+  position: absolute;
+  top: .65rem;
+  left: .25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  max-width: calc(100% - 2.8rem);
+  pointer-events: none;
+}
+.collection-grid .card-badges span {
+  position: static;
+  border-radius: 999px;
+  padding: .22rem .65rem;
+  line-height: 1.3;
+  font-size: .7rem;
+  letter-spacing: .025em;
+  text-transform: none;
+}
+.collection-feature {
+  grid-column: 1 / -1;
+  margin-inline: calc(0px - var(--grid-gutter));
+}
+.collection-feature a { display: block; }
+.collection-feature-image { position: relative; aspect-ratio: 4 / 5; }
+.collection-feature-caption { padding: 1rem clamp(1rem, 4vw, 3rem) 0; }
+.collection-feature-caption h2 { font-size: clamp(1.4rem, 5vw, 2.4rem); font-weight: 650; line-height: 1.15; }
+.collection-feature-caption span { display: inline-block; margin-top: .8rem; text-decoration: underline; text-underline-offset: .3em; }
+@media (min-width: 768px) {
+  .collection-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .collection-feature-image { aspect-ratio: 2 / 1; }
+}

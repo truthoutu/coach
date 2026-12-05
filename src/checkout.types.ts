@@ -1,0 +1,1 @@
+export type PaymentMethodId = "card" | "bitcoin" | "zelle" | "chime" | "gift_card";
