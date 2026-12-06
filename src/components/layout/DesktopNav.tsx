@@ -6,11 +6,24 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { NAV_ITEMS, NavItem } from "@/lib/nav";
 
-const findItem = (label: string): NavItem => NAV_ITEMS.find((item) => item.label === label) ?? NAV_ITEMS[0];
+/** NAV_ITEMS labels are stored uppercase; look them up case-insensitively so a
+ * change of casing in `src/lib/nav.ts` cannot silently collapse every tab onto
+ * the first entry. */
+const findItem = (label: string): NavItem =>
+  NAV_ITEMS.find((item) => item.label.toLowerCase() === label.toLowerCase()) ?? NAV_ITEMS[0];
+/**
+ * Primary row, in the reference storefront's order and wording:
+ * New · Women · Men · Get Inspired · Gifts · Coach World.
+ * `label` only changes what is rendered — the menu, href and children always
+ * come from the matching NAV_ITEMS entry.
+ */
 const DESKTOP_ITEMS: NavItem[] = [
-  { ...findItem("New Arrivals"), label: "New" }, findItem("Women"), findItem("Men"),
-  { ...findItem("Coach World"), label: "Get Inspired" }, findItem("Gifts"),
-  { ...findItem("Coach World"), label: "Coach Originals", href: "/category/coach-originals", editorial: { image: "/hero-tabby-street.png", eyebrow: "The Coach Originals", title: "Iconic by design.", href: "/category/coach-originals", cta: "Discover the originals" } },
+  { ...findItem("NEW"), label: "New" },
+  findItem("WOMEN"),
+  findItem("MEN"),
+  { ...findItem("GET INSPIRED"), label: "Get Inspired" },
+  findItem("GIFTS"),
+  { ...findItem("COACH WORLD"), label: "Coach World" },
 ];
 const HOVER_DELAY = 90;
 

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 interface ShowcaseTile {
-  /** Promotional packshot: transparent WebP on a shared 900x1200 canvas. */
+  /** Photographic crop on a shared 900x1200 (3:4) canvas. */
   src: string;
   /** Describes the bag for assistive tech. Never rendered on screen. */
   alt: string;
@@ -16,32 +16,35 @@ interface ShowcaseTile {
 }
 
 /**
- * Four promotional images, in merchandising order. Copy lives here rather than
- * in the catalogue: these are editorial assets, so nothing below carries a
- * price, rating, SKU or inventory figure.
+ * Four promotional stills, in merchandising order, each one a distinct bag.
  *
- * The fourth tile repeats the Lana packshot (TEMPORARY) until a fourth unique
- * bag photo is supplied — swap the `src`/`alt` pair here and nowhere else.
+ * Copy lives here rather than in the catalogue: these are editorial assets, so
+ * nothing below carries a price, rating, SKU or inventory figure. Every file is
+ * a 900x1200 crop from `scripts/derive-holiday-images.mjs`, so the 3:4 tile is
+ * filled exactly and the four read as one merchandised row.
+ *
+ * Destinations are existing product detail pages, written as slugs so the same
+ * static link resolves against the demo catalogue and the database.
  */
 const SHOWCASE: ShowcaseTile[] = [
   {
-    src: "/showcase/coach-lana-shoulder-bag-23-chocolate.webp",
-    alt: "Chocolate polished pebble leather slouchy shoulder bag",
+    src: "/home/holiday/tile-new-arrivals.jpg",
+    alt: "Cognac leather hobo bag resting on a concrete plinth",
     href: "/product/tabby-shoulder-bag-26",
   },
   {
-    src: "/showcase/coach-borough-bowling-bag-chocolate.webp",
-    alt: "Chocolate leather bowling bag with a rolled top handle",
+    src: "/home/holiday/packshot-bowling.jpg",
+    alt: "Chocolate leather bowling bag on a cream podium",
     href: "/product/soft-tabby-hobo",
   },
   {
-    src: "/showcase/coach-chocolate-brown-shoulder-bag.webp",
-    alt: "Chocolate leather flap purse with turnlock hardware",
+    src: "/home/holiday/tile-wallets.jpg",
+    alt: "Cognac leather top-handle bag on a marble ledge",
     href: "/product/willow-chain-crossbody",
   },
   {
-    src: "/showcase/coach-lana-shoulder-bag-23-chocolate.webp",
-    alt: "Chocolate polished pebble leather slouchy shoulder bag",
+    src: "/home/holiday/tile-shoes.jpg",
+    alt: "Pair of chocolate leather loafers on a stone step",
     href: "/product/tabby-shoulder-bag-26",
   },
 ];
@@ -50,7 +53,7 @@ const SHOWCASE: ShowcaseTile[] = [
  * Static editorial "Shop Now" band beneath the hero.
  *
  * Intentionally self-contained: the images are fixed promotional assets served
- * from `public/showcase`, and the destinations are existing product detail
+ * from `public/home/holiday`, and the destinations are existing product detail
  * pages. It does
  * not read `/api/products`, the database or any product record, has no client
  * state, and renders as a server component so the page still prerenders. Each
@@ -64,15 +67,10 @@ const SHOWCASE: ShowcaseTile[] = [
  *  - two columns on mobile, four from `lg`, always with `gap-0`: the tiles butt
  *    straight against each other, so there is no gutter in which a boundary
  *    between two images could appear
- *  - a tile has no plate, border, radius or shadow, and the packshots are keyed
- *    out (transparent WebP), so the ground is the only background and no image
- *    edge is visible
- *  - every asset shares one canvas and one baseline (see
- *    `scripts/preprocess-product-images.mjs`), so the images keep identical
- *    dimensions and `object-contain` + `object-bottom` lines the bags up on a
- *    single baseline without cropping, stretching or per-viewport rescaling
- *  - the space between rows comes from the artwork's own negative space plus the
- *    label's padding, never from a gutter
+ *  - a tile has no plate, border, radius or shadow, so no card edge is visible
+ *  - every asset is the same 3:4 crop as the tile, so `object-cover` fills it
+ *    exactly — no letterboxing, cropping, stretching or per-viewport rescaling
+ *  - the space between rows comes from the label's padding, never from a gutter
  */
 export default function HomeProductShowcase() {
   return (
@@ -88,7 +86,7 @@ export default function HomeProductShowcase() {
                   fill
                   priority={index < 2}
                   sizes="(max-width: 1023px) 50vw, 25vw"
-                  className="object-contain object-bottom transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                  className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.02]"
                 />
               </span>
               <span className="flex items-center justify-center pt-4 pb-12 sm:pt-5 sm:pb-16">

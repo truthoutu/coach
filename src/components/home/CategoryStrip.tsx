@@ -2,28 +2,38 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 
+/**
+ * "SHOP BY CATEGORY" — the reference's four-tile band, in its order and wording:
+ * New Arrivals, Shoulder Bags, Wallets & Wristlets, Women's.
+ *
+ * Photographs are the holiday set derived into `public/home/holiday` by
+ * `scripts/derive-holiday-images.mjs`; each is a 3:4 crop, so the 3:4 tile shows
+ * it edge to edge with no letterboxing.
+ */
 const CATEGORIES = [
   {
     label: "New Arrivals",
     href: "/category/new-arrivals",
-    image:
-      "https://images.unsplash.com/photo-1524498250077-390f9e378fc0?q=80&w=1200&auto=format&fit=crop",
+    image: "/home/holiday/tile-editorial-womens.jpg",
+    alt: "A woman walking in a chocolate coat with a shoulder bag",
   },
   {
     label: "Shoulder Bags",
-    href: "/category/women-bags-shoulder-bags",
-    image: "/shoulder-bags.png",
+    href: "/category/women-bags",
+    image: "/home/holiday/tile-shoulder-bags.jpg",
+    alt: "A black leather hobo shoulder bag hanging against a plaster wall",
   },
   {
     label: "Wallets & Wristlets",
-    href: "/category/wallets",
-    image:
-      "https://images.unsplash.com/photo-1627123424574-724758594e93?q=80&w=1200&auto=format&fit=crop",
+    href: "/category/women-leather-goods",
+    image: "/home/holiday/tile-gifts.jpg",
+    alt: "A flat lay of a leather wallet, card case and keyring",
   },
   {
     label: "Women's",
     href: "/category/women",
-    image: "/hero-tabby-street.png",
+    image: "/home/holiday/tile-womens.jpg",
+    alt: "A woman in a camel coat carrying a leather shoulder bag",
   },
 ];
 
@@ -49,7 +59,7 @@ export default function CategoryStrip() {
               <span className="relative block aspect-[3/4] w-full overflow-hidden bg-shop">
                 <Image
                   src={category.image}
-                  alt={category.label}
+                  alt={category.alt}
                   fill
                   sizes="(max-width: 1023px) 50vw, 25vw"
                   className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.02]"

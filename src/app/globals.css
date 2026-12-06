@@ -65,19 +65,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Homepage reference canvas: a narrow editorial sheet surrounded by warm brown
-   on larger screens, while remaining edge-to-edge on phones. */
+/* Storefront canvas — full-bleed at every width, matching the reference: the
+   header, hero and tile bands all run edge to edge.
+
+   An earlier revision clamped this to `min(500px, 100% - 48px)` above 640px on
+   a #503522 ground, which boxed the entire storefront — header and footer
+   included — into a narrow strip on desktop and let that brown show through any
+   section without a background of its own. Full-bleed is the reference
+   behaviour, so the clamp and the ground are both gone. */
 .storefront-shell {
   width: 100%;
   min-height: 100dvh;
-  background: #503522;
-}
-
-@media (min-width: 640px) {
-  .storefront-shell {
-    width: min(500px, calc(100% - 48px));
-    margin-inline: auto;
-  }
+  background: var(--background);
 }
 
 .home-hero,
