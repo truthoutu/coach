@@ -46,7 +46,8 @@ export function proxy(request: NextRequest) {
   if (!password) {
     return new NextResponse(
       "Administrator sign-in is not configured on this server: STORE_ADMIN_PASSWORD is empty. " +
-        "Set it in the hosting environment and redeploy.",
+        "Set that exact name in the hosting environment and redeploy " +
+        "(similar-looking names such as ADMIN_PASSWORD are not read by this app).",
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }

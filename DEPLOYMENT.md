@@ -120,6 +120,21 @@ npm run postinstall
 vercel env pull
 ```
 
+### Three different credentials — they are not interchangeable
+
+Almost every "the password stopped working" report is one of these names being
+confused with another. Only the first one unlocks `/admin`:
+
+| Variable | Header | Who uses it | Unlocks |
+| --- | --- | --- | --- |
+| `STORE_ADMIN_PASSWORD` | `Authorization: Basic admin:<value>` | the human dashboard at `/admin` | `/admin`, `/admin/agents`, and every `/api/admin/*` route |
+| `AGENT_API_KEY` | `x-agent-key: <value>` | the six bots in `workers/` | catalogue writes (`/api/products`, `/api/upload`, …) |
+| `ADMIN_API_KEY` | `x-admin-key: <value>` | endpoints called by hand | whatever sits behind `adminGuard()` |
+
+`ADMIN_PASSWORD` is **not** a variable this app reads. Setting it does nothing and
+produces exactly the failure below. The username in the Basic header is always
+`admin` and cannot be configured.
+
 ### "Administrator sign-in required" on `/admin`
 
 The username is **always `admin`** (hard-coded in `src/proxy.ts`); the password comes
