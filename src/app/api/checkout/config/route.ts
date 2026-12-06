@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_DELIVERY_METHOD, DELIVERY_METHODS } from "@/lib/checkout/delivery";
 import type { CheckoutConfig, PaymentMethodId } from "@/lib/checkout/types";
 import { DEFAULT_CURRENCY } from "@/lib/money";
-import { availablePaymentMethods, unavailablePaymentMethods, isTestMode, paymentProvider } from "@/lib/payments";
+import { availablePaymentMethods, unavailablePaymentMethods, isTestMode, paymentProvider, cardPaymentMode } from "@/lib/payments";
 import { manualPaymentMethods } from "@/lib/payments/accounts";
 
 /**
@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
     deliveryMethods: [...DELIVERY_METHODS],
     defaultDeliveryMethod: DEFAULT_DELIVERY_METHOD,
     currency: DEFAULT_CURRENCY,
+    cardMode: cardPaymentMode(),
   };
 
   return NextResponse.json(config, {

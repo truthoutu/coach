@@ -56,7 +56,7 @@ export interface UnavailablePaymentMethod {
 const CARD: MerchantPaymentMethod = {
   id: "card",
   label: "Credit / debit card",
-  description: "Visa, Mastercard, Amex · secured by our payment provider",
+  description: "Visa, Mastercard, Amex · secure encrypted payment",
   flow: "hosted",
   unavailableReason: null,
 };
@@ -111,13 +111,15 @@ export const MERCHANT_PAYMENT_METHODS: readonly MerchantPaymentMethod[] = [
   GIFT_CARD,
 ];
 
-function byId(id: PaymentMethodId): MerchantPaymentMethod {
-  return MERCHANT_PAYMENT_METHODS.find((method) => method.id === id) as MerchantPaymentMethod;
-}
 
-/** Card is chargeable whenever a real or sandbox payment provider is connected. */
-export function cardEnabled(provider: CheckoutProviderId): boolean {
-  return provider === "stripe" || provider === "sandbox";
+
+/**
+ * Card is always offered: with a real (or sandbox) provider the shopper is
+ * handed to the hosted page, and without one the checkout captures the card
+ * on site and our team confirms the charge (see `cardPaymentMode`).
+ */
+export function cardEnabled(_provider: CheckoutProviderId): boolean {
+  return true;
 }
 
 /** Gift card is available; the team verifies each code through the live thread. */
@@ -141,19 +143,13 @@ export function availablePaymentMethods(
 
 /**
  * Methods the merchant recognises but that cannot be enabled in this
- * deployment. Only card is reported here, and only when no provider exists.
+ * deployment. Card is now always available (hosted or on-site capture), so
+ * nothing is reported here — kept for the shape of the checkout config.
  */
 export function unavailablePaymentMethods(
-  provider: CheckoutProviderId,
+  _provider: CheckoutProviderId,
 ): UnavailablePaymentMethod[] {
-  if (cardEnabled(provider)) return [];
-  return [
-    {
-      id: CARD.id,
-      label: CARD.label,
-      reason: "No card payment provider is configured.",
-    },
-  ];
+  return [];
 }
 
 /** True only for methods the connected provider can actually charge. */

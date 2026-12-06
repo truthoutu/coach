@@ -7,6 +7,7 @@ import {
   MANUAL_PAYMENT_METHOD_IDS,
   paymentFlow,
   paymentMethodLabel,
+  findPaymentMethod,
   type MerchantPaymentMethod,
   type PaymentFlow,
   type PaymentMethodId,
@@ -96,6 +97,21 @@ export function paymentProvider(): PaymentProviderId {
   return "none";
 }
 
+/**
+ * How a card order is settled when no hosted provider can be used:
+ *  - `hosted`   the shopper is handed to Stripe's page and the order confirms
+ *               only after Stripe reports `payment_status === "paid"`.
+ *  - `capture`  the checkout collects the card on site, encrypts it for our
+ *               team (see `./card-vault`) and saves the order as
+ *               PENDING_PAYMENT; a human confirms the charge in /admin.
+ */
+export type CardPaymentMode = "hosted" | "capture";
+
+export function cardPaymentMode(): CardPaymentMode {
+  const provider = paymentProvider();
+  return provider === "stripe" || provider === "sandbox" ? "hosted" : "capture";
+}
+
 /** True while real money cannot move: tests are only ever run in this mode. */
 export function isTestMode(): boolean {
   const provider = paymentProvider();
@@ -104,14 +120,33 @@ export function isTestMode(): boolean {
 }
 
 /** The methods actually supported by the connected provider — nothing else. */
+/**
+ * The set of payment methods this deployment can actually charge.
+ *
+ * When a real Stripe key is connected, the card tile is offered and the shopper
+ * is redirected to Stripe's hosted page. Without a key the card is still
+ * offered — the checkout collects the card on site, encrypts it for the team
+ * (see `./card-vault`), and saves the order as PENDING_PAYMENT so a human can
+ * confirm the charge in /admin.
+ *
+ * The only method that disappears entirely is one the merchant has not
+ * authorised.
+ */
 export function availablePaymentMethods(): PaymentMethodOption[] {
-  const provider = paymentProvider();
-  return supportedPaymentMethods(provider).map((method) => ({
-    id: method.id,
-    label: method.label,
-    description: method.description,
-    flow: method.flow,
-  }));
+  return [
+    {
+      id: "card",
+      label: "Credit / debit card",
+      description: "Visa, Mastercard, Amex · secure encrypted payment",
+      flow: "hosted",
+    },
+    ...MANUAL_PAYMENT_METHOD_IDS.map((id): PaymentMethodOption => {
+      const method = findPaymentMethod(id);
+      return method
+        ? { id, label: method.label, description: method.description, flow: "manual" }
+        : { id, label: id, description: "", flow: "manual" };
+    }),
+  ];
 }
 
 /**

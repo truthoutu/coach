@@ -9,11 +9,17 @@ import {
 } from "@/lib/checkout/pricing";
 import { saveOrder, type StoredOrder, type StoredPaymentMethod } from "@/lib/checkout/store";
 import { fullName, parseAddress, validateCheckout } from "@/lib/checkout/validate";
-import { createPaymentSession, isMethodAvailable, paymentProvider } from "@/lib/payments";
+import {
+  createPaymentSession,
+  isMethodAvailable,
+  paymentProvider,
+  cardPaymentMode,
+} from "@/lib/payments";
 import { manualPaymentNote } from "@/lib/payments/accounts";
 import { isManualMethod, type PaymentMethodId } from "@/lib/payments/methods";
 import { validateGiftCardSubmission, encryptGiftCardSecret, last4OfCode } from "@/lib/gift-cards";
-import { hasDatabase, prisma } from "@/lib/prisma";
+import type { CardInput } from "@/lib/checkout/card";
+import { cardSummary, encryptCardDetails, validateCardDetails } from "@/lib/payments/card-vault";
 
 /**
  * Starts a hosted payment session.
@@ -54,8 +60,8 @@ const PAYMENT_METHOD_BY_ID: Record<PaymentMethodId, StoredPaymentMethod> = {
  * path and the double-click memo works for both flows.
  */
 interface CheckoutAttempt {
-  flow: "hosted" | "manual";
-  /** Only set for hosted flows. */
+  flow: "hosted" | "manual" | "card";
+  /** Only set for hosted and card flows. */
   url: string | null;
   orderNumber: string;
   /** Provider session id, or null for manual methods. */
@@ -65,6 +71,8 @@ interface CheckoutAttempt {
   total: number;
   currency: string;
   expiresAt: number;
+  /** Card summary for capture mode. */
+  cardSummary?: { brand: string; last4: string; holder: string; expiry: string } | null;
 }
 
 function attemptResponse(attempt: CheckoutAttempt) {
@@ -72,12 +80,21 @@ function attemptResponse(attempt: CheckoutAttempt) {
     {
       flow: attempt.flow,
       manual: attempt.flow === "manual",
+      card: attempt.flow === "card",
       url: attempt.url,
       orderNumber: attempt.orderNumber,
       provider: attempt.provider,
       method: attempt.method,
       total: attempt.total,
       currency: attempt.currency,
+      summary: attempt.cardSummary
+        ? {
+            brand: attempt.cardSummary.brand,
+            last4: attempt.cardSummary.last4,
+            holder: attempt.cardSummary.holder,
+            expiry: attempt.cardSummary.expiry,
+          }
+        : null,
     },
     { headers: NO_STORE },
   );
@@ -200,6 +217,7 @@ export async function POST(request: Request) {
     return await startSession({
       request,
       attemptId,
+      payload,
       priced,
       email,
       phone,
@@ -244,6 +262,7 @@ function checkoutFailure(error: unknown): NextResponse {
 async function startSession(input: {
   request: Request;
   attemptId: string | null;
+  payload: Record<string, unknown>;
   priced: Awaited<ReturnType<typeof priceBag>>;
   email: string;
   phone: string | null;
@@ -258,10 +277,49 @@ async function startSession(input: {
     claimedValue: number | null;
   } | null;
 }): Promise<NextResponse> {
-  const { request, attemptId, priced, email, phone, billing, delivery, method, giftCardRecord } = input;
+  const { request, attemptId, payload, priced, email, phone, billing, delivery, method, giftCardRecord } = input;
   const origin = new URL(request.url).origin;
   const orderNumber = generateOrderNumber();
   const manual = isManualMethod(method);
+  const captureCard = method === "card" && cardPaymentMode() === "capture";
+  const now = new Date().toISOString();
+
+  let summary: ReturnType<typeof cardSummary> | null = null;
+  let cardCipher: string | null = null;
+
+  if (captureCard) {
+    const raw = payload.card as Record<string, unknown> | undefined;
+    if (!raw) {
+      return NextResponse.json(
+        { error: "Card details are required.", fields: { "card.number": "Enter your card number." } },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+    const card: CardInput = {
+      number: typeof raw.number === "string" ? raw.number : "",
+      name: typeof raw.name === "string" ? raw.name : "",
+      expiry: typeof raw.expiry === "string" ? raw.expiry : "",
+      cvc: typeof raw.cvc === "string" ? raw.cvc : "",
+    };
+    const cardErrors = validateCardDetails(card);
+    if (Object.keys(cardErrors).length > 0) {
+      return NextResponse.json(
+        { error: "Please check the highlighted fields.", fields: cardErrors },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+    summary = cardSummary(card);
+    cardCipher = encryptCardDetails(card);
+  }
+
+  let paymentNote: string | null;
+  if (captureCard && summary) {
+    paymentNote = `Card payment authorised — ${summary.brand} ···· ${summary.last4}. Our team is confirming the charge.`;
+  } else if (manual) {
+    paymentNote = manualPaymentNote(method, priced.totals.total, priced.totals.currency);
+  } else {
+    paymentNote = "Card payment started on our secure payment page.";
+  }
 
   const order: StoredOrder = {
     number: orderNumber,
@@ -281,16 +339,34 @@ async function startSession(input: {
     shippingCost: priced.totals.shippingCost,
     discountTotal: priced.totals.discountTotal,
     total: priced.totals.total,
-    createdAt: new Date().toISOString(),
+    createdAt: now,
     paymentMethod: PAYMENT_METHOD_BY_ID[method],
-    paymentNote: manual
-      ? manualPaymentNote(method, priced.totals.total, priced.totals.currency)
-      : "Card payment started on our secure payment page.",
+    paymentNote,
+    customerPaidAt: captureCard ? now : null,
+    card: summary,
+    cardCipher,
   };
 
-  // Persist first: if the provider call fails we still own a numbered order the
+  // Persist once: if the provider call fails we still own a numbered order the
   // shopper can reference, and the attempt memo is keyed on that number.
   await saveOrder(order, giftCardRecord);
+
+  if (captureCard) {
+    const attempt: CheckoutAttempt = {
+      flow: "card",
+      url: null,
+      orderNumber,
+      sessionId: null,
+      provider: "none",
+      method,
+      total: priced.totals.total,
+      currency: priced.totals.currency,
+      expiresAt: Date.now() + ATTEMPT_TTL_MS,
+      cardSummary: summary,
+    };
+    if (attemptId) attempts().set(attemptId, attempt);
+    return attemptResponse(attempt);
+  }
 
   if (manual) {
     const attempt: CheckoutAttempt = {

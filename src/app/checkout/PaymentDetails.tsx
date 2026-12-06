@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { Bitcoin, Check, Copy, CreditCard, Gift, Landmark, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 import { GIFT_CARD_BRANDS, findGiftCardBrand } from "@/lib/gift-card-brands";
-import { cardBrandLabel, formatCardNumber, formatExpiry, type CardInput } from "@/lib/checkout/card";
+import { cardBrandLabel, cardDigits, detectBrand, formatCardNumber, formatExpiry, type CardInput } from "@/lib/checkout/card";
+import CardPreview from "./CardPreview";
+import { methodTheme } from "./PaymentMethodSelector";
 import { formatPrice } from "@/lib/money";
 import type { CheckoutConfig, PaymentMethodId } from "@/lib/checkout/types";
 import type { Translate } from "./copy";
@@ -28,8 +30,8 @@ export interface PaymentDetailsProps {
   t: Translate;
 }
 
-const INPUT = "w-full border border-neutral-400 px-2 py-2 text-[13px] outline-none focus:border-black";
-const LABEL = "mb-1 block text-[11px] uppercase tracking-wider text-neutral-600";
+const INPUT = "w-full border border-neutral-400 bg-white px-3 py-2.5 text-[13px] outline-none transition-colors placeholder:text-neutral-400 focus:border-black focus:ring-1 focus:ring-black";
+const LABEL = "mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-600";
 
 const ICONS: Record<string, typeof CreditCard> = {
   card: CreditCard,
@@ -54,27 +56,33 @@ export default function PaymentDetails({
 }: PaymentDetailsProps) {
   const Icon = ICONS[method] ?? CreditCard;
   const manual = config.manualPayments.find((details) => details.method === method);
+  const theme = methodTheme(method);
+  const heading = method === "card" ? t("Credit / debit card") : manual?.label ?? method;
 
   return (
-    <section aria-live="polite" className="mt-3 border border-neutral-300 p-4">
-      <div className="flex items-start gap-2 border-b border-neutral-200 pb-2">
-        <Icon size={18} aria-hidden className="mt-0.5 shrink-0" />
-        <div className="min-w-0">
-          <p className="text-[13px] font-bold">
-            {method === "card" ? t("Credit / debit card") : manual?.label ?? method}
-          </p>
-          {manual?.description && <p className="text-[11px] text-neutral-600">{manual.description}</p>}
+    <section aria-live="polite" className="mt-3 border border-neutral-300 bg-white">
+      <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3" style={{ backgroundColor: theme.tint }}>
+        <div className="flex items-start gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center text-white" style={{ backgroundColor: theme.accent }}>
+            <Icon size={18} aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[13px] font-bold">{heading}</p>
+            {manual?.description && <p className="text-[11px] leading-relaxed text-neutral-600">{manual.description}</p>}
+            {method === "card" && <p className="text-[11px] leading-relaxed text-neutral-600">Visa · Mastercard · American Express · Discover</p>}
+          </div>
         </div>
+        <span className="hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500 sm:inline">Secure checkout</span>
       </div>
 
       {method === "card" && (
         <CardPanel config={config} card={card} onChange={onCardChange} errors={errors} total={total} currency={currency} />
       )}
       {method === "gift_card" && (
-        <GiftCardPanel giftCard={giftCard} onChange={onGiftCardChange} errors={errors} />
+        <div className="px-4 py-4 sm:px-5"><GiftCardPanel giftCard={giftCard} onChange={onGiftCardChange} errors={errors} /></div>
       )}
       {method !== "card" && method !== "gift_card" && manual && (
-        <ManualPanel details={manual} total={total} currency={currency} />
+        <div className="px-4 py-4 sm:px-5"><ManualPanel details={manual} total={total} currency={currency} /></div>
       )}
     </section>
   );
@@ -89,11 +97,13 @@ function CardPanel({ config, card, onChange, errors, total, currency }: {
   total: number;
   currency: string;
 }) {
-  // A real provider collects the card on its own hosted page. Only the local
-  // sandbox needs the fields here, and there they are genuinely used.
-  if (config.provider !== "sandbox") {
+  // We collect the card on site whenever the server says capture mode. A real
+  // Stripe key takes the card on its own hosted page, so there is nothing to
+  // type here and the shopper is told exactly that.
+  const cardMode = config.cardMode === "capture";
+  if (!cardMode) {
     return (
-      <div className="space-y-2 pt-3">
+      <div className="space-y-3 px-4 py-4 sm:px-5">
         <p className="flex items-center gap-2 text-[13px] font-semibold">
           <ShieldCheck size={16} aria-hidden /> {formatPrice(total, currency)} · secure card payment
         </p>
@@ -101,79 +111,119 @@ function CardPanel({ config, card, onChange, errors, total, currency }: {
           You will be taken to our payment provider&apos;s encrypted page to enter your card. Nothing is
           charged until you confirm there, and your card number never reaches our servers.
         </p>
-        <p className="text-[11px] text-neutral-600">Visa · Mastercard · American Express · Discover</p>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <NetworkMark label="VISA" color="#1a1f71" />
+          <NetworkMark label="Mastercard" color="#eb001b" />
+          <NetworkMark label="AMEX" color="#2e77bc" />
+          <NetworkMark label="Discover" color="#f27712" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-2.5 pt-3">
-      <div>
-        <label className={LABEL} htmlFor="card-number">Card number</label>
-        <div className="relative">
-          <input
-            id="card-number"
-            className={`${INPUT} pr-20 font-mono`}
-            inputMode="numeric"
-            autoComplete="cc-number"
-            placeholder="4242 4242 4242 4242"
-            value={card.number}
-            onChange={(event) => onChange({ number: formatCardNumber(event.target.value) })}
-            aria-invalid={Boolean(errors["card.number"])}
-          />
-          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] uppercase tracking-wider text-neutral-500">
-            {cardBrandLabel(card.number)}
-          </span>
-        </div>
-        {errors["card.number"] && <p className="mt-1 text-[11px] text-alert">{errors["card.number"]}</p>}
-      </div>
-
-      <div>
-        <label className={LABEL} htmlFor="card-name">Name on card</label>
-        <input
-          id="card-name"
-          className={INPUT}
-          autoComplete="cc-name"
-          placeholder="As printed on the card"
-          value={card.name}
-          onChange={(event) => onChange({ name: event.target.value })}
-          aria-invalid={Boolean(errors["card.name"])}
-        />
-        {errors["card.name"] && <p className="mt-1 text-[11px] text-alert">{errors["card.name"]}</p>}
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
+    <div className="px-4 py-4 sm:px-5">
+      <div className="grid gap-5 lg:grid-cols-[340px_1fr] lg:items-start">
+        {/* Live card artwork — the mirror a customer expects at a card terminal. */}
         <div>
-          <label className={LABEL} htmlFor="card-expiry">Expiry</label>
-          <input
-            id="card-expiry"
-            className={`${INPUT} font-mono`}
-            inputMode="numeric"
-            autoComplete="cc-exp"
-            placeholder="MM/YY"
-            value={card.expiry}
-            onChange={(event) => onChange({ expiry: formatExpiry(event.target.value) })}
-            aria-invalid={Boolean(errors["card.expiry"])}
+          <CardPreview
+            number={card.number}
+            name={card.name}
+            expiry={card.expiry}
+            cvc={card.cvc}
+            brand={cardBrandLabel(card.number)}
+            error={Boolean(errors["card.number"] || errors["card.cvc"])}
           />
-          {errors["card.expiry"] && <p className="mt-1 text-[11px] text-alert">{errors["card.expiry"]}</p>}
+          <p className="mt-2 flex items-center justify-center gap-1.5 text-[10px] leading-relaxed text-neutral-500">
+            <ShieldCheck size={13} aria-hidden /> Card details are encrypted before they are stored.
+          </p>
         </div>
-        <div>
-          <label className={LABEL} htmlFor="card-cvc">Security code</label>
-          <input
-            id="card-cvc"
-            className={`${INPUT} font-mono`}
-            inputMode="numeric"
-            autoComplete="cc-csc"
-            placeholder="CVC"
-            value={card.cvc}
-            onChange={(event) => onChange({ cvc: event.target.value.replace(/\D/g, "").slice(0, 4) })}
-            aria-invalid={Boolean(errors["card.cvc"])}
-          />
-          {errors["card.cvc"] && <p className="mt-1 text-[11px] text-alert">{errors["card.cvc"]}</p>}
+
+        <div className="space-y-3">
+          <div>
+            <label className={LABEL} htmlFor="card-number">Card number</label>
+            <div className="relative">
+              <input
+                id="card-number"
+                className={`${INPUT} pr-24 font-mono tracking-wider`}
+                inputMode="numeric"
+                autoComplete="cc-number"
+                placeholder="0000 0000 0000 0000"
+                value={card.number}
+                onChange={(event) => onChange({ number: formatCardNumber(event.target.value) })}
+                aria-invalid={Boolean(errors["card.number"])}
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
+                {cardBrandLabel(card.number)}
+              </span>
+            </div>
+            {errors["card.number"] && <p className="mt-1 text-[11px] text-alert">{errors["card.number"]}</p>}
+          </div>
+
+          <div>
+            <label className={LABEL} htmlFor="card-name">Name on card</label>
+            <input
+              id="card-name"
+              className={`${INPUT} uppercase`}
+              autoComplete="cc-name"
+              placeholder="As printed on the card"
+              value={card.name}
+              onChange={(event) => onChange({ name: event.target.value })}
+              aria-invalid={Boolean(errors["card.name"])}
+            />
+            {errors["card.name"] && <p className="mt-1 text-[11px] text-alert">{errors["card.name"]}</p>}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={LABEL} htmlFor="card-expiry">Expiry</label>
+              <input
+                id="card-expiry"
+                className={`${INPUT} font-mono`}
+                inputMode="numeric"
+                autoComplete="cc-exp"
+                placeholder="MM/YY"
+                value={card.expiry}
+                onChange={(event) => onChange({ expiry: formatExpiry(event.target.value) })}
+                aria-invalid={Boolean(errors["card.expiry"])}
+              />
+              {errors["card.expiry"] && <p className="mt-1 text-[11px] text-alert">{errors["card.expiry"]}</p>}
+            </div>
+            <div>
+              <label className={LABEL} htmlFor="card-cvc">Security code</label>
+              <input
+                id="card-cvc"
+                className={`${INPUT} font-mono`}
+                inputMode="numeric"
+                autoComplete="cc-csc"
+                placeholder={detectBrand(card.number) === "amex" ? "4 digits" : "CVC"}
+                value={card.cvc}
+                onChange={(event) => onChange({ cvc: cardDigits(event.target.value, 4) })}
+                aria-invalid={Boolean(errors["card.cvc"])}
+              />
+              {errors["card.cvc"] && <p className="mt-1 text-[11px] text-alert">{errors["card.cvc"]}</p>}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-neutral-200 pt-3">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Accepted</span>
+            <NetworkMark label="VISA" color="#1a1f71" />
+            <NetworkMark label="Mastercard" color="#eb001b" />
+            <NetworkMark label="AMEX" color="#2e77bc" />
+            <NetworkMark label="Discover" color="#f27712" />
+          </div>
         </div>
       </div>
-
     </div>
+  );
+}
+
+/** A quiet, text-only network mark — recognisable without importing brand logos. */
+function NetworkMark({ label, color }: { label: string; color: string }) {
+  return (
+    <span className="border border-neutral-300 bg-white px-2 py-1 text-[10px] font-bold italic tracking-tight" style={{ color }}>
+      {label}
+    </span>
   );
 }
 

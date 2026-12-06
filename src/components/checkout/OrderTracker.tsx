@@ -67,6 +67,8 @@ export interface OrderTrackerProps {
   email: string;
   giftCardBrandLabel: string;
   giftCardLast4: string;
+  cardBrand?: string;
+  cardLast4?: string;
   onDone: () => void;
 }
 
@@ -79,6 +81,8 @@ export default function OrderTracker({
   email,
   giftCardBrandLabel,
   giftCardLast4,
+  cardBrand,
+  cardLast4,
   onDone,
 }: OrderTrackerProps) {
   const [live, setLive] = useState<LiveState | null>(null);
@@ -151,6 +155,7 @@ export default function OrderTracker({
   else if (method === "gift_card" && giftRejected && !effectivelyPaid) stage = "declined";
   else if (effectivelyPaid) stage = "verifying";
   else if (method === "gift_card") stage = "checking";
+  else if (method === "card" && live?.order?.customerPaidAt) stage = "verifying";
   else if (method === "card") stage = "waiting_details";
   else if (hasPaymentDetails) stage = "details_ready";
   else stage = "waiting_details";
@@ -380,9 +385,22 @@ export default function OrderTracker({
               </div>
             )}
 
+            {/* Card orders: capture mode — the shopper submitted the card, it was
+                encrypted and saved, and the team must confirm the charge. */}
+            {method === "card" && orderStatus === "PENDING_PAYMENT" && live?.order?.customerPaidAt && (
+              <div className="bg-canvas border border-hairline p-4 text-[13px] space-y-1">
+                <p className="font-medium text-emerald-700">
+                  Payment received — our team is confirming it now.
+                </p>
+                <p className="text-xs text-muted mt-1">
+                  {cardBrand} ···· {cardLast4}
+                </p>
+              </div>
+            )}
+
             {/* Card orders finish on the provider's page; landing here means the
                 shopper came back before confirming. */}
-            {method === "card" && (
+            {method === "card" && orderStatus === "PENDING_PAYMENT" && !live?.order?.customerPaidAt && (
               <div className="bg-canvas border border-hairline p-4 text-[13px] space-y-1">
                 <p className="font-medium">Your card payment is not complete yet.</p>
                 <p className="text-xs text-muted mt-1">
@@ -428,6 +446,19 @@ export default function OrderTracker({
                   Send exactly <strong>{formatPrice(orderTotal)}</strong>.
                 </p>
               </div>
+            )}
+
+            {/* Admin messages are part of the professional manual-payment loop:
+                instructions posted by the team appear here on the next 4 s poll. */}
+            {(live?.messages ?? []).filter((message) => message.senderRole === "ADMIN").length > 0 && (
+              <section className="space-y-2 border-t border-hairline pt-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Messages from our team</p>
+                {live!.messages.filter((message) => message.senderRole === "ADMIN").map((message) => (
+                  <div key={message.id} className="bg-canvas border border-hairline p-3 text-[13px] whitespace-pre-wrap">
+                    {message.body}
+                  </div>
+                ))}
+              </section>
             )}
 
             {!effectivelyPaid && isManual && method !== "gift_card" && (

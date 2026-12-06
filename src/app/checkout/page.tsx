@@ -16,6 +16,7 @@ import { normaliseMethodId } from "@/lib/payments/methods";
 import BillingAddressForm from "./BillingAddressForm";
 import PaymentDetails, { type GiftCardInput } from "./PaymentDetails";
 import PaymentMethodSelector from "./PaymentMethodSelector";
+import CardProcessing from "./CardProcessing";
 import OrderTracker from "@/components/checkout/OrderTracker";
 import { languages, translate, type Translate } from "./copy";
 
@@ -88,6 +89,8 @@ function CheckoutInner() {
   const [marketing, setMarketing] = useState(false);
   const [card, setCard] = useState<CardInput>({ number: "", name: "", expiry: "", cvc: "" });
   const [giftCard, setGiftCard] = useState<GiftCardInput>({ brand: "COACH", code: "", pin: "", claimedValue: "" });
+  const [processingCard, setProcessingCard] = useState(false);
+  const [cardProcessingData, setCardProcessingData] = useState<{ brand: string; last4: string } | null>(null);
   const requestVersion = useRef(0);
   const attemptId = useRef<string | null>(null);
 
@@ -204,9 +207,10 @@ function CheckoutInner() {
     event.preventDefault();
     if (processing || refreshing || !config || !quote || config.methods.length === 0 || !paymentMethod) return;
     const errors = validateCheckout({ email: contact.email, phone: contact.phone, billing, delivery: sameAsBilling ? null : delivery });
-    // Card fields are only collected here in the local sandbox; a real provider
-    // takes the card on its own page, so there is nothing to validate client-side.
-    if (paymentMethod === "card" && config.provider === "sandbox") {
+    // Card fields are only collected here when we are in capture mode (no hosted
+    // provider). A real Stripe key takes the card on its own page, so there is
+    // nothing to validate client-side.
+    if (paymentMethod === "card" && config.cardMode === "capture") {
       const cardErrors = validateCard(card);
       for (const [field, message] of Object.entries(cardErrors)) errors[`card.${field}`] = message;
     }
@@ -222,7 +226,7 @@ function CheckoutInner() {
     setProcessing(true); setSubmitError(null); setFieldErrors({});
     const id = attemptId.current ?? crypto.randomUUID(); attemptId.current = id;
     try {
-      const res = await fetch("/api/checkout/session", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": id }, cache: "no-store", body: JSON.stringify({ attemptId: id, items: lineItems.map((item) => ({ productId: item.productId, quantity: item.quantity, variantName: item.variantName })), deliveryMethod, discountCode, email: contact.email, phone: contact.phone, billing, deliverySameAsBilling: sameAsBilling, delivery: sameAsBilling ? billing : delivery, paymentMethod, ...(paymentMethod === "gift_card" ? { giftCard } : {}) }) });
+      const res = await fetch("/api/checkout/session", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": id }, cache: "no-store", body: JSON.stringify({ attemptId: id, items: lineItems.map((item) => ({ productId: item.productId, quantity: item.quantity, variantName: item.variantName })), deliveryMethod, discountCode, email: contact.email, phone: contact.phone, billing, deliverySameAsBilling: sameAsBilling, delivery: sameAsBilling ? billing : delivery, paymentMethod, ...(paymentMethod === "gift_card" ? { giftCard } : {}), ...(paymentMethod === "card" && config.cardMode === "capture" ? { card } : {}) }) });
       const data = await res.json();
       if (!res.ok) { if (data.fields) setFieldErrors(data.fields); throw new Error(data.error ?? "We couldn't start payment."); }
       const total = Number(data.total ?? quote.totals.total);
@@ -244,6 +248,19 @@ function CheckoutInner() {
 
       // Card: the shopper finishes on the provider's hosted page. Keep the
       // button busy — this window is about to navigate away.
+      if (data.flow === "hosted" && !data.url) throw new Error("We couldn't start payment.");
+      if (data.flow === "card") {
+        // Capture mode: the card was validated and encrypted by the server and
+        // the order is saved. Play the short processing animation, then hand the
+        // shopper to the tracker, which polls for admin confirmation.
+        attemptId.current = null;
+        setOrderNumber(data.orderNumber);
+        setOrderTotal(total);
+        setCardProcessingData({ brand: data.summary?.brand ?? "Card", last4: data.summary?.last4 ?? "" });
+        setProcessing(false);
+        setProcessingCard(true);
+        return;
+      }
       if (!data.url) throw new Error("We couldn't start payment.");
       window.location.assign(String(data.url));
     } catch (error) { setSubmitError(error instanceof Error ? error.message : "We couldn't start payment."); setProcessing(false); }
@@ -281,12 +298,29 @@ function CheckoutInner() {
         email={contact.email}
         giftCardBrandLabel={giftCardBrandLabel}
         giftCardLast4={giftCardLast4}
+        cardBrand={cardProcessingData?.brand}
+        cardLast4={cardProcessingData?.last4}
         onDone={handleDone}
       />
     );
   }
 
-  // Brief hold while restoring
+  if (processingCard && cardProcessingData) {
+    return (
+      <CardProcessing
+        amount={orderTotal || quote.totals.total}
+        currency={currency}
+        cardBrand={cardProcessingData.brand}
+        cardLast4={cardProcessingData.last4}
+        onDone={() => {
+          setProcessingCard(false);
+          setPhase("payment");
+          router.replace(`/checkout?order=${encodeURIComponent(orderNumber)}`);
+        }}
+      />
+    );
+  }
+
   if (restoring) {
     return (
       <div className="min-h-screen bg-white text-black flex items-center justify-center">
@@ -302,8 +336,8 @@ function CheckoutInner() {
     <form onSubmit={submit} className="checkout-page mx-auto max-w-[1100px] text-[13px]">
       {/* Header: logo left, language right */}
       <header className="flex items-center justify-between border-b border-neutral-300 py-4">
-        <Link href="/" aria-label="Home" className="inline-flex h-10 w-10 items-center justify-center border border-black">
-          <span className="font-serif text-xl font-bold">A</span>
+        <Link href="/" aria-label="Coach home" className="inline-flex items-center">
+          <span className="wordmark text-[25px] text-ink">Coach</span>
         </Link>
         <label className="flex items-center gap-2 text-[13px]">
           {t("Change Language")}

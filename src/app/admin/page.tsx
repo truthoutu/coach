@@ -7,9 +7,10 @@
  */
 /* eslint-disable @next/next/no-img-element */
 
-import React, { useState, useEffect } from "react";
+import React, { Fragment, useState, useEffect } from "react";
 import Link from "next/link";
 import OrderMessages from "@/components/checkout/OrderMessages";
+import OrderDetail, { type AdminOrderDetail } from "@/components/admin/OrderDetail";
 import { formatPrice } from "@/lib/money";
 import {
   LayoutDashboard,
@@ -65,23 +66,7 @@ interface OrderItem {
   priceLabel?: string;
 }
 
-interface Order {
-  id: string;
-  number: string;
-  customerName: string;
-  email: string;
-  total: number;
-  status: string;
-  paymentMethod: string;
-  currency: string;
-  /** Instructions the shopper was given (Bitcoin address, Zelle recipient…). */
-  paymentNote?: string | null;
-  /** Set when the shopper tapped "I have paid" on their order page. */
-  customerPaidAt?: string | null;
-  unread?: number;
-  createdAt: string;
-  items: OrderItem[];
-}
+type Order = AdminOrderDetail & { id: string; unread?: number };
 
 const CATEGORIES = ["Bags", "Shoes", "Wallets", "Accessories", "Small Leather Goods", "Ready-To-Wear"];
 
@@ -131,6 +116,7 @@ export default function AdminPage() {
   // Orders state
   const [orders, setOrders] = useState<Order[]>([]);
   const [openThread, setOpenThread] = useState<string | null>(null);
+  const [openDetail, setOpenDetail] = useState<string | null>(null);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [updatingOrder, setUpdatingOrder] = useState<string | null>(null);
 
@@ -1031,11 +1017,13 @@ export default function AdminPage() {
                         <th className="px-6 py-3">Status</th>
                         <th className="px-6 py-3">Date</th>
                         <th className="px-6 py-3">Actions</th>
+                        <th className="px-6 py-3">Details</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
                       {orders.map((ord) => (
-                        <tr key={ord.id}>
+                        <Fragment key={ord.id}>
+                        <tr>
                           <td className="px-6 py-4 font-mono font-bold">
                             {ord.number}
                             {ord.unread !== undefined && <button className="block underline" onClick={() => setOpenThread(openThread === ord.number ? null : ord.number)}>
@@ -1087,9 +1075,26 @@ export default function AdminPage() {
                               <span className="text-[10px] uppercase tracking-wider text-gray-400">—</span>
                             )}
                           </td>
+                          <td className="px-6 py-4">
+                            <button
+                              type="button"
+                              onClick={() => setOpenDetail(openDetail === ord.number ? null : ord.number)}
+                              className="border border-gray-300 px-2 py-1 text-[10px] font-bold uppercase text-gray-600 hover:border-gray-900"
+                            >
+                              {openDetail === ord.number ? "Hide" : "Details"}
+                            </button>
+                          </td>
                         </tr>
-                      ))}
-                    </tbody>
+                        {openDetail === ord.number && (
+                          <tr>
+                            <td colSpan={10} className="p-0">
+                              <OrderDetail order={ord} onSaved={() => void fetchOrders()} />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    ))}
+                  </tbody>
                   </table>
                 </div>
               )}

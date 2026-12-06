@@ -175,6 +175,13 @@ model Order {
   paymentImage       String?
   paymentNote        String?
   customerPaidAt     DateTime?
+  // On-site card capture (no hosted provider): non-sensitive summary in plain
+  // columns, PAN + CVC only in `cardCipher` (AES-256-GCM, see lib/payments/card-vault).
+  cardBrand          String?
+  cardLast4          String?
+  cardHolder         String?
+  cardExpiry         String?
+  cardCipher         String?
   giftCardSubmission GiftCardSubmission[]
   items              OrderItem[]
   orderMessages     OrderMessage[] @relation("OrderOrderMessages")

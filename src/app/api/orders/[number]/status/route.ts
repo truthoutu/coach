@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { hasDatabase, prisma } from "@/lib/prisma";
+import { getOrder, updateMemoryOrder } from "@/lib/checkout/store";
 
 /**
  * Staff actions on one order — the other half of a manual payment.
@@ -27,13 +28,28 @@ type FulfilmentStatus = (typeof FULFILMENT_STATUSES)[number];
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 export async function PATCH(request: Request, { params }: RouteParams) {
-  if (!hasDatabase()) {
-    return NextResponse.json({ error: "Database is not configured." }, { status: 503, headers: NO_STORE });
-  }
-
   const { number } = await params;
   const body = await request.json().catch(() => ({}));
   const action = typeof body?.action === "string" ? body.action : "";
+  const requested = typeof body?.status === "string" ? body.status.toUpperCase() : "";
+
+  if (!hasDatabase()) {
+    const stored = await getOrder(number);
+    if (!stored) return NextResponse.json({ error: "Order not found." }, { status: 404, headers: NO_STORE });
+    const next: FulfilmentStatus | null =
+      action === "confirm" ? "CONFIRMED" : action === "cancel" ? "CANCELLED"
+        : (FULFILMENT_STATUSES as readonly string[]).includes(requested) ? requested as FulfilmentStatus : null;
+    if (!next) {
+      return NextResponse.json(
+        { error: "Use action 'confirm', 'cancel', or a valid status." },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+    const updated = updateMemoryOrder(number, { status: next });
+    if (!updated) return NextResponse.json({ error: "Order not found." }, { status: 404, headers: NO_STORE });
+    const { cardCipher: _cipher, ...safeOrder } = updated;
+    return NextResponse.json({ order: safeOrder }, { headers: NO_STORE });
+  }
 
   try {
     const order = await prisma.order.findUnique({

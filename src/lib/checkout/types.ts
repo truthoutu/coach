@@ -48,6 +48,14 @@ export interface CheckoutConfig {
   deliveryMethods: DeliveryMethod[];
   defaultDeliveryMethod: DeliveryMethodId;
   currency: string;
+  /**
+   * How the card is settled when no hosted provider is connected.
+   * - "capture"  the checkout collects the card on site and our team confirms
+   *              the charge (on-site capture).
+   * - "hosted"   the shopper is handed to the provider's page.
+   * - null       when a provider is connected (the card form is irrelevant).
+   */
+  cardMode: "capture" | "hosted" | null;
 }
 
 /** A postal address exactly as it is typed into the checkout forms. */

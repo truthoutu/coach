@@ -5,6 +5,7 @@ import { deliveryEstimate, getDeliveryMethod } from "./delivery";
 import type { Address, PricedLine } from "./types";
 import { appendOrderMessage, hasOrderMessages } from "./messages";
 import { clean } from "./validate";
+import type { StoredCardDetails } from "@/lib/payments/card-vault";
 
 /**
  * Where an order lives between "payment session created" and "payment verified".
@@ -15,8 +16,9 @@ import { clean } from "./validate";
  * env) the same `StoredOrder` shape is kept in an in-process map — enough for the
  * whole checkout flow to be exercised end to end.
  *
- * No card data is ever written here: an order carries addresses, line items and
- * amounts, and the provider holds the payment.
+ * Card orders captured on site (no hosted provider) carry a non-sensitive
+ * summary (`StoredOrder.card`) plus an AES-256-GCM cipher of PAN + CVC;
+ * hosted-provider orders leave both null and the provider holds the payment.
  */
 
 export type StoredOrderStatus = import("@prisma/client").OrderStatus;
@@ -31,6 +33,13 @@ export type StoredOrderStatus = import("@prisma/client").OrderStatus;
  * `gift_card` can never silently become the string "GIFT CARD".
  */
 export type StoredPaymentMethod = import("@prisma/client").PaymentMethod;
+
+export interface StoredMessage {
+  id: string;
+  senderRole: "CUSTOMER" | "ADMIN";
+  body: string;
+  createdAt: string;
+}
 
 export interface StoredOrder {
   number: string;
@@ -58,6 +67,14 @@ export interface StoredOrder {
    * order page, so support and the customer read the same instructions.
    */
   paymentNote: string | null;
+  /** Set when the shopper tapped "I have paid" on their order page. */
+  customerPaidAt?: string | null;
+  /** Non-sensitive summary of an on-site captured card, or null. */
+  card?: StoredCardDetails | null;
+  /** AES-256-GCM cipher of PAN + CVC for a captured card, or null. Never serialized out of the vault route. */
+  cardCipher?: string | null;
+  /** Order thread messages when no database is configured. */
+  messages?: StoredMessage[];
 }
 
 /** Extra checkout facts the schema has no columns for, kept in `Order.notes`. */
@@ -75,7 +92,7 @@ const globalForOrders = globalThis as unknown as {
   __coachCheckoutOrders?: Map<string, StoredOrder>;
 };
 
-function memoryOrders(): Map<string, StoredOrder> {
+export function memoryOrders(): Map<string, StoredOrder> {
   if (!globalForOrders.__coachCheckoutOrders) {
     globalForOrders.__coachCheckoutOrders = new Map();
   }
@@ -169,6 +186,12 @@ export async function saveOrder(
         status: "PENDING_PAYMENT",
         paymentMethod: order.paymentMethod,
         paymentNote: order.paymentNote,
+        customerPaidAt: order.customerPaidAt ? new Date(order.customerPaidAt) : null,
+        cardBrand: order.card?.brand ?? null,
+        cardLast4: order.card?.last4 ?? null,
+        cardHolder: order.card?.holder ?? null,
+        cardExpiry: order.card?.expiry || null,
+        cardCipher: order.cardCipher ?? null,
         notes: notesFor(order),
         items: {
           create: order.items.map((item) => ({
@@ -269,6 +292,16 @@ export async function getOrder(number: string): Promise<StoredOrder | null> {
           createdAt: row.createdAt.toISOString(),
           paymentMethod: row.paymentMethod,
           paymentNote: row.paymentNote,
+          customerPaidAt: row.customerPaidAt?.toISOString() ?? null,
+          card: row.cardBrand || row.cardLast4
+            ? {
+                brand: row.cardBrand ?? "Card",
+                last4: row.cardLast4 ?? "",
+                holder: row.cardHolder ?? "",
+                expiry: row.cardExpiry ?? "",
+              }
+            : null,
+          cardCipher: row.cardCipher ?? null,
         };
       }
     } catch (error) {
@@ -276,6 +309,30 @@ export async function getOrder(number: string): Promise<StoredOrder | null> {
     }
   }
   return memoryOrders().get(number) ?? null;
+}
+
+/** In-memory helpers used when `DATABASE_URL` is absent. */
+export function appendMemoryMessage(number: string, role: "CUSTOMER" | "ADMIN", body: string): void {
+  const order = memoryOrders().get(number);
+  if (!order) return;
+  const message: StoredMessage = {
+    id: crypto.randomUUID(),
+    senderRole: role,
+    body,
+    createdAt: new Date().toISOString(),
+  };
+  memoryOrders().set(number, { ...order, messages: [...(order.messages ?? []), message] });
+}
+
+export function updateMemoryOrder(
+  number: string,
+  patch: Partial<Pick<StoredOrder, "status" | "paymentNote" | "customerPaidAt">>,
+): StoredOrder | null {
+  const order = memoryOrders().get(number);
+  if (!order) return null;
+  const updated = { ...order, ...patch };
+  memoryOrders().set(number, updated);
+  return updated;
 }
 
 /** Marks an order paid — only ever called after the provider confirms it. */

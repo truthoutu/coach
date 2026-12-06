@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasDatabase, prisma } from "@/lib/prisma";
-import { decryptGiftCardSecret } from "@/lib/gift-cards";
+import { getOrder } from "@/lib/checkout/store";
 
 export const dynamic = "force-dynamic";
 
@@ -11,11 +11,25 @@ export async function GET(
   const { number } = await params;
   const email = request.nextUrl.searchParams.get("email")?.trim() || "";
 
+  const stored = await getOrder(number);
+  if (!stored || (email && stored.email.toLowerCase() !== email.toLowerCase())) {
+    return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  }
+
   if (!hasDatabase()) {
-    return NextResponse.json(
-      { error: "Order tracking is unavailable." },
-      { status: 503 }
-    );
+    return NextResponse.json({
+      order: {
+        number: stored.number,
+        status: stored.status,
+        paymentMethod: stored.paymentMethod,
+        total: stored.total,
+        paymentDetails: stored.paymentNote,
+        customerPaidAt: stored.customerPaidAt ?? null,
+      },
+      giftCard: null,
+      card: stored.card ?? null,
+      messages: stored.messages ?? [],
+    });
   }
 
   try {
@@ -58,6 +72,16 @@ export async function GET(
       };
     }
 
+    // Card summary for on-site capture orders
+    const card = order.cardBrand || order.cardLast4
+      ? {
+          brand: order.cardBrand ?? "Card",
+          last4: order.cardLast4 ?? "",
+          holder: order.cardHolder ?? "",
+          expiry: order.cardExpiry ?? "",
+        }
+      : null;
+
     return NextResponse.json({
       order: {
         number: order.number,
@@ -68,6 +92,7 @@ export async function GET(
         customerPaidAt: order.customerPaidAt?.toISOString() ?? null,
       },
       giftCard,
+      card,
       messages: order.orderMessages.map((msg) => ({
         id: msg.id,
         senderRole: msg.senderRole,

@@ -1,5 +1,81 @@
 import { NextResponse } from "next/server";
 import { prisma, hasDatabase } from "@/lib/prisma";
+import { memoryOrders, type StoredOrder } from "@/lib/checkout/store";
+import { deliveryEstimate, getDeliveryMethod } from "@/lib/checkout/delivery";
+import { formatPrice } from "@/lib/money";
+import type { Address } from "@/lib/checkout/types";
+
+type OrderNotes = {
+  billingAddress?: Address;
+  deliveryAddress: Address | null;
+  deliveryMethodId: string;
+  discountCode: string | null;
+  colourways: (string | null)[];
+};
+
+function parseNotes(raw: string | null): OrderNotes {
+  const fallback: OrderNotes = {
+    deliveryAddress: null,
+    deliveryMethodId: "standard",
+    discountCode: null,
+    colourways: [],
+  };
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw) as Partial<OrderNotes>;
+    return {
+      billingAddress: parsed.billingAddress,
+      deliveryAddress: parsed.deliveryAddress ?? null,
+      deliveryMethodId: parsed.deliveryMethodId ?? fallback.deliveryMethodId,
+      discountCode: parsed.discountCode ?? null,
+      colourways: Array.isArray(parsed.colourways) ? parsed.colourways : [],
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function splitName(name: string): { firstName: string; lastName: string } {
+  const parts = name.split(" ").filter(Boolean);
+  if (parts.length === 0) return { firstName: "", lastName: "" };
+  if (parts.length === 1) return { firstName: parts[0], lastName: "" };
+  return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
+}
+
+function orderToAdminShape(order: StoredOrder) {
+  return {
+    id: order.number,
+    number: order.number,
+    customerName: order.customerName,
+    email: order.email,
+    phone: order.phone,
+    billing: order.billing,
+    delivery: order.delivery,
+    total: order.total,
+    currency: order.currency,
+    status: order.status,
+    paymentMethod: order.paymentMethod,
+    paymentNote: order.paymentNote,
+    customerPaidAt: order.customerPaidAt,
+    createdAt: order.createdAt,
+    items: order.items.map((item) => ({
+      id: item.productId ?? item.name,
+      name: item.name,
+      quantity: item.quantity,
+      priceLabel: formatPrice(item.unitPrice, order.currency),
+      image: item.image ?? "",
+    })),
+    card: order.card
+      ? {
+          brand: order.card.brand ?? "Card",
+          last4: order.card.last4 ?? "",
+          holder: order.card.holder ?? "",
+          expiry: order.card.expiry ?? "",
+          canReveal: !!order.cardCipher,
+        }
+      : null,
+  };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -9,16 +85,82 @@ function generateOrderNumber(): string {
   return `COACH-${stamp}${rand}`;
 }
 
+/**
+ * GET /api/orders — returns a mapped shape of all orders.
+ *
+ * The admin page reads this to show contact, phone, billing + delivery addresses,
+ * totals, normalised method label, paymentNote, customerPaidAt, item images, and
+ * card: { brand, last4, holder, expiry, canReveal }. It also merges in-memory
+ * orders when there is no DB so dev testing works.
+ */
 export async function GET() {
   if (!hasDatabase()) {
-    return NextResponse.json({ orders: [] }, { status: 200 });
+    // Return in-memory orders mapped to the admin shape
+    const orders = Array.from(memoryOrders().values());
+    return NextResponse.json({
+      orders: orders.map((o) => orderToAdminShape(o)),
+    });
   }
+
   try {
-    const orders = await prisma.order.findMany({
+    const rows = await prisma.order.findMany({
       orderBy: { createdAt: "desc" },
       include: { items: true },
     });
-    return NextResponse.json({ orders });
+
+    return NextResponse.json({
+      orders: rows.map((row) => {
+        const notes = parseNotes(row.notes);
+        const name = splitName(row.customerName);
+        const deliveryMethod = getDeliveryMethod(notes.deliveryMethodId);
+        return {
+          id: row.id,
+          number: row.number,
+          customerName: row.customerName,
+          email: row.email,
+          phone: row.phone,
+          billing: notes.billingAddress ?? {
+            firstName: name.firstName,
+            lastName: name.lastName,
+            address: row.address,
+            city: row.city,
+            postalCode: row.postalCode,
+            country: row.country,
+          },
+          delivery: notes.deliveryAddress ?? {
+            firstName: name.firstName,
+            lastName: name.lastName,
+            address: row.address,
+            city: row.city,
+            postalCode: row.postalCode,
+            country: row.country,
+          },
+          total: row.total.toNumber(),
+          currency: row.currency,
+          status: row.status,
+          paymentMethod: row.paymentMethod,
+          paymentNote: row.paymentNote,
+          customerPaidAt: row.customerPaidAt?.toISOString() ?? null,
+          createdAt: row.createdAt.toISOString(),
+          items: row.items.map((item) => ({
+            id: `${item.productId ?? item.name}-${Math.random().toString(36).slice(2)}`,
+            name: item.name,
+            quantity: item.quantity,
+            priceLabel: formatPrice(item.price.toNumber(), row.currency),
+            image: item.image ?? "",
+          })),
+          card: row.cardBrand || row.cardLast4
+            ? {
+                brand: row.cardBrand ?? "Card",
+                last4: row.cardLast4 ?? "",
+                holder: row.cardHolder ?? "",
+                expiry: row.cardExpiry ?? "",
+                canReveal: !!row.cardCipher,
+              }
+            : null,
+        };
+      }),
+    });
   } catch (error) {
     console.error("Error fetching orders:", error);
     return NextResponse.json({ error: "Failed to fetch orders" }, { status: 500 });
