@@ -52,12 +52,19 @@ export function killSwitch(): boolean {
  * not.
  */
 export function isAdmin(request: Request): boolean {
-  const password = process.env.STORE_ADMIN_PASSWORD;
+  // Trimmed for the same reason as `src/proxy.ts`: a trailing newline or space
+  // pasted into a hosting env UI silently breaks the comparison.
+  const password = process.env.STORE_ADMIN_PASSWORD?.trim();
   if (!password) return false;
-  const supplied = request.headers.get("authorization") ?? "";
-  const expected = "Basic " + Buffer.from(`admin:${password}`).toString("base64");
-  if (supplied.length !== expected.length) return false;
-  return safeEqual(supplied, expected);
+  const header = request.headers.get("authorization") ?? "";
+  const space = header.indexOf(" ");
+  if (space < 1 || header.slice(0, space).toLowerCase() !== "basic") return false;
+  const encoded = header.slice(space + 1).trim();
+  if (!encoded) return false;
+  const decoded = Buffer.from(encoded, "base64").toString("utf8");
+  const expected = `admin:${password}`;
+  if (decoded.length !== expected.length) return false;
+  return safeEqual(decoded, expected);
 }
 
 /**

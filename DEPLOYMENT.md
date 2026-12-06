@@ -120,6 +120,46 @@ npm run postinstall
 vercel env pull
 ```
 
+### "Administrator sign-in required" on `/admin`
+
+The username is **always `admin`** (hard-coded in `src/proxy.ts`); the password comes
+only from `STORE_ADMIN_PASSWORD`. Two different faults look similar, so read the
+response the server gives you:
+
+| Status | Body | Meaning | Fix |
+| --- | --- | --- | --- |
+| `503` | `Administrator sign-in is not configured…STORE_ADMIN_PASSWORD is empty` | The variable never reached this deployment. **No password can work.** | Set it in Vercel for the **Production** environment, then **redeploy** |
+| `401` | `Administrator sign-in required.` | A password *is* configured, but it does not match what was sent | Re-check the value (see below) |
+
+Check from a terminal — the status code is the diagnosis:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -u admin:YOUR_PASSWORD https://www.worldcoach.online/admin
+```
+
+Why a correct-looking password still returns `401`:
+
+- **Environment scope.** Vercel scopes variables per environment. A value saved for
+  *Preview*/*Development* is invisible to the production deployment.
+- **No redeploy.** Next.js reads `process.env` at runtime, but Vercel injects the
+  environment into a *deployment*; editing a variable changes nothing until a new
+  deployment is created. A restart is not enough, and a redeploy that reuses the
+  build cache may reuse the old snapshot — redeploy **without** cache.
+- **Invisible whitespace or quotes.** A trailing newline or a value pasted as
+  `"secret"` becomes part of the password. The app trims leading/trailing
+  whitespace, but internal spaces and wrapping quote characters still count.
+- **Cached older credentials.** Browsers remember Basic credentials per origin and
+  retry them without prompting. After changing the password, open a private window
+  or clear the site's saved sign-in.
+- **Non-ASCII characters.** Basic auth encodes bytes; an emoji or smart quote pasted
+  on one side only will never match. Prefer `A–Z a–z 0–9 - _` for this secret:
+  ```bash
+  node -e "console.log(require('crypto').randomBytes(18).toString('base64url'))"
+  ```
+
+`AGENT_API_KEY` is a separate credential for the bots (`x-agent-key` header) and does
+not unlock `/admin`.
+
 ### Database schema out of sync
 ```bash
 npx prisma db push
