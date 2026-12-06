@@ -6,6 +6,8 @@
  * the guard has to exist before the first bot is pointed at it.
  */
 
+import { adminPassword, isAdminBasicAuth } from "./adminAuth";
+
 /** Constant-time-ish compare; avoids `===` early-exit timing on the key. */
 function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -52,19 +54,11 @@ export function killSwitch(): boolean {
  * not.
  */
 export function isAdmin(request: Request): boolean {
-  // Trimmed for the same reason as `src/proxy.ts`: a trailing newline or space
-  // pasted into a hosting env UI silently breaks the comparison.
-  const password = process.env.STORE_ADMIN_PASSWORD?.trim();
+  // Same resolver as `src/proxy.ts` — trimmed, and accepting either variable
+  // name — so the page gate and the route re-check cannot disagree.
+  const password = adminPassword();
   if (!password) return false;
-  const header = request.headers.get("authorization") ?? "";
-  const space = header.indexOf(" ");
-  if (space < 1 || header.slice(0, space).toLowerCase() !== "basic") return false;
-  const encoded = header.slice(space + 1).trim();
-  if (!encoded) return false;
-  const decoded = Buffer.from(encoded, "base64").toString("utf8");
-  const expected = `admin:${password}`;
-  if (decoded.length !== expected.length) return false;
-  return safeEqual(decoded, expected);
+  return isAdminBasicAuth(request.headers.get("authorization") ?? "", password);
 }
 
 /**
@@ -72,10 +66,10 @@ export function isAdmin(request: Request): boolean {
  * `x-agent-key`, or the signed-in admin. Returns a `Response` to send early.
  */
 export function writeGuard(request: Request): Response | null {
-  if (!process.env.AGENT_API_KEY && !process.env.STORE_ADMIN_PASSWORD) {
+  if (!process.env.AGENT_API_KEY && !adminPassword()) {
     // Misconfiguration must not silently open the write path.
     return Response.json(
-      { error: "Neither AGENT_API_KEY nor STORE_ADMIN_PASSWORD is configured" },
+      { error: "Neither AGENT_API_KEY nor an admin password (STORE_ADMIN_PASSWORD / ADMIN_PASSWORD) is configured" },
       { status: 503 },
     );
   }

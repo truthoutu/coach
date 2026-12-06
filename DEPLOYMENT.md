@@ -128,23 +128,59 @@ confused with another. Only the first one unlocks `/admin`:
 | Variable | Header | Who uses it | Unlocks |
 | --- | --- | --- | --- |
 | `STORE_ADMIN_PASSWORD` | `Authorization: Basic admin:<value>` | the human dashboard at `/admin` | `/admin`, `/admin/agents`, and every `/api/admin/*` route |
+| `ADMIN_PASSWORD` | same as above | accepted **alias** for the dashboard | same routes — used only when `STORE_ADMIN_PASSWORD` is empty |
 | `AGENT_API_KEY` | `x-agent-key: <value>` | the six bots in `workers/` | catalogue writes (`/api/products`, `/api/upload`, …) |
 | `ADMIN_API_KEY` | `x-admin-key: <value>` | endpoints called by hand | whatever sits behind `adminGuard()` |
 
-`ADMIN_PASSWORD` is **not** a variable this app reads. Setting it does nothing and
-produces exactly the failure below. The username in the Basic header is always
-`admin` and cannot be configured.
+The alias exists because a value saved under a name nothing reads is
+indistinguishable from no value at all — that failure is invisible from outside
+and cost real debugging time here. `src/lib/adminAuth.ts` resolves the password
+for **both** gates (`src/proxy.ts` for pages, `src/lib/agentAuth.ts` for route
+handlers), so the two can never disagree: `STORE_ADMIN_PASSWORD` wins if it has
+a value, otherwise `ADMIN_PASSWORD` is used. Set `STORE_ADMIN_PASSWORD` as the
+canonical name; the alias is a safety net, not a second password.
+
+The username in the Basic header is always `admin` and cannot be configured.
+
+### What to set in Vercel, exactly
+
+Vercel → the project connected to the `truthoutu/coach` repo → **Settings →
+Environment Variables**:
+
+| Name | Value | Environments |
+| --- | --- | --- |
+| `STORE_ADMIN_PASSWORD` | your password, e.g. `r_G9zlJcc2ZcB519HrfaaElc` | **Production** (tick Preview too if you want it there) |
+
+Generate a value with `node -e "console.log(require('crypto').randomBytes(18).toString('base64url'))"`.
+Paste it with **no surrounding quotes and no trailing newline**. Save, then
+**Deployments → ⋯ → Redeploy** and untick *Use existing build cache* — a new
+deployment is the only thing that picks up the change.
+
+Then sign in at `https://www.worldcoach.online/admin`: username `admin`,
+password exactly what you pasted.
 
 ### "Administrator sign-in required" on `/admin`
 
-The username is **always `admin`** (hard-coded in `src/proxy.ts`); the password comes
-only from `STORE_ADMIN_PASSWORD`. Two different faults look similar, so read the
-response the server gives you:
+The username is **always `admin`** (hard-coded contract of the dashboard); the
+password comes from `STORE_ADMIN_PASSWORD`, or from `ADMIN_PASSWORD` when the
+first is empty. Two different faults look similar, so read the response the
+server gives you:
 
 | Status | Body | Meaning | Fix |
 | --- | --- | --- | --- |
-| `503` | `Administrator sign-in is not configured…STORE_ADMIN_PASSWORD is empty` | The variable never reached this deployment. **No password can work.** | Set it in Vercel for the **Production** environment, then **redeploy** |
+| `503` | `Administrator sign-in is not configured…STORE_ADMIN_PASSWORD and ADMIN_PASSWORD are empty` | Neither variable reached this deployment. **No password can work.** | Set one in Vercel for the **Production** environment, then **redeploy** |
 | `401` | `Administrator sign-in required.` | A password *is* configured, but it does not match what was sent | Re-check the value (see below) |
+
+When the `503` fires the server also writes one line to the Vercel runtime log —
+names only, never values — so the deployment states what it actually received:
+
+```
+[admin-auth] sign-in blocked, no password configured. STORE_ADMIN_PASSWORD=missing ADMIN_PASSWORD=missing AGENT_API_KEY=set ADMIN_API_KEY=missing
+```
+
+Read that line in **Vercel → your project → Logs** while loading `/admin`. Trimming
+the name you see `set` to the one you just created in the dashboard is the fastest
+way to prove scope, spelling, or "saved but never redeployed".
 
 Check from a terminal — the status code is the diagnosis:
 
