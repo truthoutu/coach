@@ -11,6 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { GIFT_CARD_BRANDS } from "@/lib/gift-card-brands";
+import NotificationOptIn from "@/components/notifications/NotificationOptIn";
 import { formatPrice } from "@/lib/money";
 import type { PaymentMethodId } from "@/lib/checkout/types";
 import { normaliseMethodId } from "@/lib/payments/methods";
@@ -246,6 +247,10 @@ export default function OrderTracker({
       </header>
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
+        {/* Links this browser to the order's email, so status changes and replies
+            can reach it — no account system involved, just the address on file. */}
+        <NotificationOptIn variant="panel" email={email} />
+
         {stage === "confirmed" && (
           <div className="bg-white p-8 md:p-10 border border-hairline text-center space-y-4">
             <div className="w-14 h-14 bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">

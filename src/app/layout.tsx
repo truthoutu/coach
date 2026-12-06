@@ -3,6 +3,7 @@ import "./globals.css";
 import { CartProvider } from "@/context/CartContext";
 import FloatingChat from "@/components/layout/FloatingChat";
 import SecurityGuard from "@/components/layout/SecurityGuard";
+import PushProvider from "@/components/notifications/PushProvider";
 
 const SITE_NAME = "COACH";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -52,7 +53,9 @@ export default function RootLayout({
       className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col bg-paper text-ink">
-        <CartProvider>{children}</CartProvider>
+        <PushProvider>
+          <CartProvider>{children}</CartProvider>
+        </PushProvider>
         <FloatingChat />
         <SecurityGuard />
       </body>

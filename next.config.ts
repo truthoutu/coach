@@ -47,7 +47,7 @@ const nextConfig: NextConfig = {
   },
 
   // Increase serverless function timeout for Neon cold starts
-  serverExternalPackages: ["@prisma/client"],
+  serverExternalPackages: ["@prisma/client", "firebase-admin"],
 };
 
 export default nextConfig;

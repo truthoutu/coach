@@ -521,3 +521,76 @@ model PinterestPin {
   @@index([productId, boardName])
   @@index([status])
 }
+
+// ══════════════════════════════════════════════════════════════════════════════
+// WEB PUSH — Firebase Cloud Messaging
+//
+// FCM addressed web clients by "registration token" until the FID-based
+// registration landed: the browser calls `register()`, FCM hands back a Firebase
+// Installation ID through `onRegistered()`, and the Admin SDK sends to that id
+// with `fid`. There is no token column here on purpose — a token is the legacy
+// identifier, and storing one would mean writing an API the SDK now deprecates.
+// ══════════════════════════════════════════════════════════════════════════════
+
+/// One browser that has agreed to receive push notifications.
+///
+/// `fid` is unique because FCM can hand the same installation id back after a
+/// re-register: the row is then updated in place instead of duplicated. A
+/// visitor may enable push on several browsers, and several visitors may share
+/// one device — so neither `email` nor `userAgent` is unique.
+model PushInstallation {
+  id            String    @id @default(cuid())
+  /// Firebase Installation ID, delivered by `onRegistered()`.
+  fid           String    @unique
+  /// Reserved for a future account system. Null on every row today: this
+  /// storefront has no customer accounts, so identity is the order email below.
+  userId        String?
+  /// Order email the visitor linked this browser to (checkout / order tracker).
+  /// Null for an anonymous visitor who simply opted in to announcements.
+  email         String?
+  userAgent     String?
+  /// "desktop" | "mobile" | "tablet", sniffed server-side from the user agent.
+  platform      String?
+  locale        String?
+  timezone      String?
+  /// Announcement topics the visitor opted into: "orders", "drops", "editorial".
+  /// An empty array means "every announcement", matching the opt-in default.
+  topics        String[]  @default([])
+  enabled       Boolean   @default(true)
+  /// Bumped on every `register` call; a stale row is one nobody has seen in a
+  /// long time, which is the signal that a send should not be trusted blindly.
+  lastSeenAt    DateTime  @default(now())
+  /// Last delivery failure for this installation, if any.
+  lastError     String?
+  /// Consecutive send failures. FCM's INVALID_ARGUMENT/UNREGISTERED answers
+  /// disable the row instead of retrying a dead installation forever.
+  failureCount  Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([email])
+  @@index([enabled, lastSeenAt])
+}
+
+/// One send, and what FCM actually said about it.
+///
+/// The admin console reads this instead of inventing statistics: `accepted` is
+/// the number of FIDs FCM took, never a claim that a human saw anything.
+model PushNotification {
+  id        String   @id @default(cuid())
+  /// ANNOUNCEMENT | TRANSACTIONAL | TEST
+  kind      String   @default("ANNOUNCEMENT")
+  title     String
+  body      String
+  url       String?
+  /// "all" | "email:<address>" | "fids:<count>"
+  audience  String
+  requested Int      @default(0)
+  accepted  Int      @default(0)
+  failed    Int      @default(0)
+  /// Per-FID outcomes, capped so one bad broadcast cannot bloat a row.
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

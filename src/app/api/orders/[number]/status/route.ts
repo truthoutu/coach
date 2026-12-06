@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { hasDatabase, prisma } from "@/lib/prisma";
 import { getOrder, updateMemoryOrder } from "@/lib/checkout/store";
+import { notifyEmail } from "@/lib/push/messaging";
+/**
+ * Node.js runtime: this route reads the order from Prisma and calls
+ * `firebase-admin`, neither of which can run on Edge.
+ */
+export const runtime = "nodejs";
+
+
 
 /**
  * Staff actions on one order — the other half of a manual payment.
@@ -26,6 +34,45 @@ const FULFILMENT_STATUSES = ["CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", 
 type FulfilmentStatus = (typeof FULFILMENT_STATUSES)[number];
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+/**
+ * Customer-facing copy for each fulfilment step.
+ *
+ * This is the one place in the app that turns an order transition into a push,
+ * and it goes through `notifyEmail` — the browsers the customer linked to this
+ * order's address, never a broadcast. `kind: "TRANSACTIONAL"` is what makes the
+ * message urgent (it may wake a sleeping device); announcements do not.
+ */
+const STATUS_PUSH: Record<FulfilmentStatus, { title: string; body: string }> = {
+  CONFIRMED: { title: "Payment confirmed", body: "is confirmed and is being prepared." },
+  PROCESSING: { title: "Order in progress", body: "is being packed." },
+  SHIPPED: { title: "Your order has shipped", body: "is on its way." },
+  DELIVERED: { title: "Order delivered", body: "has been delivered. Thank you." },
+  CANCELLED: { title: "Order cancelled", body: "has been cancelled. Reply to this order if that is a surprise." },
+};
+
+/**
+ * Never throws and never fails the status change: a customer who can still see
+ * the new status on the tracker must not lose that because FCM hiccuped.
+ */
+async function pushStatusChange(
+  order: { number: string; email: string },
+  status: FulfilmentStatus,
+): Promise<void> {
+  const copy = STATUS_PUSH[status];
+  if (!copy) return;
+  try {
+    await notifyEmail(order.email, {
+      title: copy.title,
+      body: `Order ${order.number} ${copy.body}`,
+      url: `/checkout?order=${encodeURIComponent(order.number)}`,
+      tag: `order:${order.number}:${status}`,
+      kind: "TRANSACTIONAL",
+    });
+  } catch (error) {
+    console.error("order status push failed", order.number, error);
+  }
+}
 
 export async function PATCH(request: Request, { params }: RouteParams) {
   const { number } = await params;
@@ -54,7 +101,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   try {
     const order = await prisma.order.findUnique({
       where: { number },
-      select: { id: true, number: true, paymentMethod: true, status: true },
+      select: { id: true, number: true, email: true, paymentMethod: true, status: true },
     });
     if (!order) {
       return NextResponse.json({ error: "Order not found." }, { status: 404, headers: NO_STORE });
@@ -75,6 +122,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
         });
       }
 
+      await pushStatusChange(order, status);
       return NextResponse.json({ order: updated }, { headers: NO_STORE });
     }
 
@@ -85,6 +133,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
         data: { status: requested as FulfilmentStatus },
         select: { number: true, status: true, customerPaidAt: true },
       });
+      await pushStatusChange(order, requested as FulfilmentStatus);
       return NextResponse.json({ order: updated }, { headers: NO_STORE });
     }
 

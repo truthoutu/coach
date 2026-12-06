@@ -11,6 +11,7 @@ import React, { Fragment, useState, useEffect } from "react";
 import Link from "next/link";
 import OrderMessages from "@/components/checkout/OrderMessages";
 import OrderDetail, { type AdminOrderDetail } from "@/components/admin/OrderDetail";
+import PushConsole from "@/components/admin/PushConsole";
 import { formatPrice } from "@/lib/money";
 import {
   LayoutDashboard,
@@ -28,6 +29,7 @@ import {
   X,
   Eye,
   Image as ImageIcon,
+  Bell,
 } from "lucide-react";
 
 interface Product {
@@ -71,7 +73,7 @@ type Order = AdminOrderDetail & { id: string; unread?: number };
 const CATEGORIES = ["Bags", "Shoes", "Wallets", "Accessories", "Small Leather Goods", "Ready-To-Wear"];
 
 export default function AdminPage() {
-  const [activeNav, setActiveNav] = useState<"overview" | "products" | "campaigns" | "orders">("overview");
+  const [activeNav, setActiveNav] = useState<"overview" | "products" | "campaigns" | "orders" | "push">("overview");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
@@ -460,6 +462,15 @@ export default function AdminPage() {
               </div>
               <span className="bg-slate-800 text-slate-300 text-[10px] font-mono px-2 py-0.5 rounded-full">{orders.length}</span>
             </button>
+
+            <button
+              onClick={() => setActiveNav("push")}
+              className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-xs uppercase tracking-wider font-semibold transition-colors cursor-pointer ${
+                activeNav === "push" ? "bg-white/10 text-white font-bold" : "text-slate-400 hover:text-white hover:bg-white/5"
+              }`}
+            >
+              <Bell size={18} /> Notifications
+            </button>
           </nav>
         </div>
 
@@ -521,6 +532,12 @@ export default function AdminPage() {
                 >
                   <Package size={18} /> Orders ({orders.length})
                 </button>
+                <button
+                  onClick={() => { setActiveNav("push"); setMobileSidebarOpen(false); }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded text-xs uppercase tracking-wider font-semibold text-slate-300"
+                >
+                  <Bell size={18} /> Notifications
+                </button>
               </nav>
             </div>
 
@@ -547,6 +564,7 @@ export default function AdminPage() {
               {activeNav === "products" && "Product Catalog Management"}
               {activeNav === "campaigns" && "Homepage Banner Pictures"}
               {activeNav === "orders" && "Customer Orders & Transactions"}
+              {activeNav === "push" && "Push Notifications"}
             </h1>
           </div>
 
@@ -1101,6 +1119,9 @@ export default function AdminPage() {
               {openThread && <OrderMessages key={openThread} number={openThread} admin />}
             </div>
           )}
+
+          {/* VIEW 5: PUSH NOTIFICATIONS */}
+          {activeNav === "push" && <PushConsole />}
         </main>
       </div>
 

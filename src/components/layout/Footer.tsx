@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import NewsletterForm from "./NewsletterForm";
+import NotificationOptIn from "@/components/notifications/NotificationOptIn";
 
 /**
  * Legal / navigation grid, in the reference's two-column order (row-major).
@@ -67,6 +68,10 @@ export default function Footer() {
       <div className="mx-auto w-full max-w-[670px] px-5 pb-12 pt-16 sm:pb-14 sm:pt-20 lg:pb-16 lg:pt-24">
         <h2 className="sr-only">Join our mailing list</h2>
         <NewsletterForm idPrefix="footer" source="footer" />
+
+        {/* Web push opt-in. Renders nothing when the store is unconfigured or the
+            browser cannot push, so the footer never offers a dead control. */}
+        <NotificationOptIn className="mt-10" />
 
         {/* Social + support icons */}
         <ul className="mt-11 flex flex-wrap items-center justify-center gap-x-7 gap-y-5 sm:gap-x-8">
