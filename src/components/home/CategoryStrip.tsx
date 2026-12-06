@@ -9,6 +9,15 @@ import Image from "next/image";
  * Photographs are the holiday set derived into `public/home/holiday` by
  * `scripts/derive-holiday-images.mjs`; each is a 3:4 crop, so the 3:4 tile shows
  * it edge to edge with no letterboxing.
+ *
+ * Careful with the file names on the leather-goods tile. `tile-wallets.jpg` is
+ * *not* a wallet — the source it was cut from shows a cognac top-handle bag on a
+ * marble plinth, so the name is inverted against the picture, and that file is
+ * in use above as a bag still by `HomeProductShowcase`. The only frame in the
+ * derived set that contains leather small goods is `tile-gifts.jpg` (a gifting
+ * flat lay with a leather envelope card case and keyring), so it is the closest
+ * honest stand-in for this label until a real wallet/wristlet still is supplied.
+ * Its `alt` describes what is actually in the frame rather than the tile label.
  */
 const CATEGORIES = [
   {
@@ -27,7 +36,7 @@ const CATEGORIES = [
     label: "Wallets & Wristlets",
     href: "/category/women-leather-goods",
     image: "/home/holiday/tile-gifts.jpg",
-    alt: "A flat lay of a leather wallet, card case and keyring",
+    alt: "A flat lay of wrapped gift boxes, a wax-sealed envelope, a leather card case and a keyring",
   },
   {
     label: "Women's",
