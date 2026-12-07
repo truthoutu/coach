@@ -122,27 +122,26 @@ function CheckoutInner() {
     let cancelled = false;
     async function restore() {
       const fromUrl = searchParams.get("order")?.trim() || "";
+      const emailFromUrl = searchParams.get("email")?.trim() || "";
       const stored = loadActiveOrder();
       const number = fromUrl || stored?.orderNumber || "";
       if (!number) { if (!cancelled) setRestoring(false); return; }
-      // The form state does not survive a reload, but the address does. Without
-      // it the tracker cannot offer order-specific notifications, and an opt-in
-      // made there would be saved with no address to match the order against.
-      if (stored?.email) setContact((current) => (current.email ? current : { ...current, email: stored.email }));
+      const resolvedEmail = emailFromUrl || stored?.email || "";
+      if (resolvedEmail) setContact((current) => (current.email ? current : { ...current, email: resolvedEmail }));
       if (stored && stored.orderNumber === number) {
         setOrderNumber(stored.orderNumber);
         setOrderTotal(stored.orderTotal);
         setPhase("payment");
       }
       try {
-        const res = await fetch(`/api/orders/${encodeURIComponent(number)}/live?email=${encodeURIComponent(stored?.email || "")}`);
+        const res = await fetch(`/api/orders/${encodeURIComponent(number)}/live?email=${encodeURIComponent(resolvedEmail)}`);
         if (res.ok) {
           const data = await res.json();
           if (cancelled) return;
           setOrderNumber(data.order.number);
           setOrderTotal(data.order.total);
           setPhase("payment");
-          saveActiveOrder({ orderNumber: data.order.number, orderTotal: data.order.total, paymentMethod: data.order.paymentMethod, email: stored?.email || "" });
+          saveActiveOrder({ orderNumber: data.order.number, orderTotal: data.order.total, paymentMethod: data.order.paymentMethod, email: resolvedEmail });
           const url = new URL(window.location.href);
           if (url.searchParams.get("order") !== data.order.number) {
             url.searchParams.set("order", data.order.number);

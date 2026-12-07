@@ -31,6 +31,14 @@ const METHOD_LABELS: Record<string, string> = {
   gift_card: "Gift Card",
 };
 
+function rememberOrderEmail(number: string, total: number, method: string, email: string) {
+  try {
+    const raw = localStorage.getItem("coach_active_order");
+    const current = raw ? JSON.parse(raw) as Record<string, unknown> : {};
+    localStorage.setItem("coach_active_order", JSON.stringify({ ...current, orderNumber: number, orderTotal: total, paymentMethod: method, email }));
+  } catch { /* storage optional */ }
+}
+
 interface LiveMessage {
   id: string;
   senderRole: "CUSTOMER" | "ADMIN";
@@ -93,6 +101,10 @@ export default function OrderTracker({
   const [detailsCopied, setDetailsCopied] = useState(false);
   const [previousDetails, setPreviousDetails] = useState("");
   const [detailsJustArrived, setDetailsJustArrived] = useState(false);
+  const [pollError, setPollError] = useState(false);
+  const [emailDraft, setEmailDraft] = useState(email);
+  const [unlocking, setUnlocking] = useState(false);
+  const [unlockError, setUnlockError] = useState("");
 
   const [retryBrand, setRetryBrand] = useState("AMAZON");
   const [retryCode, setRetryCode] = useState("");
@@ -107,14 +119,20 @@ export default function OrderTracker({
       if (res.ok) {
         const data = await res.json();
         setLive(data);
+        setPollError(false);
         if (data?.order?.customerPaidAt) {
           setPaidClicked(true);
         }
+      } else if (res.status === 404) {
+        setLive(null);
+        setPollError(true);
       } else {
         console.error("Poll error:", res.status, await res.text().catch(() => "Unknown error"));
+        setPollError(true);
       }
     } catch (err) {
       console.error("Poll network error:", err);
+      setPollError(true);
     }
   }, [orderNumber, email]);
 
@@ -162,6 +180,28 @@ export default function OrderTracker({
   else if (method === "card") stage = "waiting_details";
   else if (hasPaymentDetails) stage = "details_ready";
   else stage = "waiting_details";
+
+  const unlockOrder = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!emailDraft.trim()) return;
+    setUnlocking(true);
+    setUnlockError("");
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}/live?email=${encodeURIComponent(emailDraft.trim())}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("That email does not match this order.");
+      const data = await res.json();
+      setLive(data);
+      setPollError(false);
+      rememberOrderEmail(orderNumber, data.order.total, data.order.paymentMethod, emailDraft.trim());
+      const url = new URL(window.location.href);
+      url.searchParams.set("email", emailDraft.trim());
+      window.history.replaceState({}, "", url.toString());
+    } catch (error) {
+      setUnlockError(error instanceof Error ? error.message : "We couldn't open this order.");
+    } finally {
+      setUnlocking(false);
+    }
+  };
 
   useEffect(() => {
     if (paymentDetailsText && !previousDetails) {
@@ -260,8 +300,24 @@ export default function OrderTracker({
       </header>
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
-        {/* Links this browser to the order's email, so status changes and replies
-            can reach it — no account system involved, just the address on file. */}
+        {pollError && !live && (
+          <section className="bg-white border border-hairline p-6 sm:p-8 text-center space-y-3">
+            <h1 className="headline-serif text-2xl">Open your order</h1>
+            <p className="text-[13px] text-ink-soft leading-relaxed">Enter the email used at checkout to see your payment details and updates.</p>
+            <form onSubmit={unlockOrder} className="mx-auto flex max-w-md flex-col gap-2 sm:flex-row">
+              <input type="email" required value={emailDraft} onChange={(event) => setEmailDraft(event.target.value)} placeholder="you@example.com" className="w-full border border-hairline px-3 py-3 text-sm outline-none focus:border-ink" />
+              <button type="submit" disabled={unlocking} className="btn-primary min-h-11 disabled:opacity-60">{unlocking ? "Opening…" : "Open order"}</button>
+            </form>
+            {unlockError && <p role="alert" className="text-sm text-alert">{unlockError}</p>}
+          </section>
+        )}
+
+        {detailsJustArrived && hasPaymentDetails && (
+          <div className="border border-emerald-300 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-900 animate-[revealDetails_.6s_ease-out]">
+            <strong>New payment details received.</strong> Check the instructions below and send exactly {formatPrice(orderTotal)}.
+          </div>
+        )}
+
         <NotificationOptIn variant="panel" email={email} />
 
         {stage === "confirmed" && (
