@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   );
 
   const config: CheckoutConfig = {
-    hasTrackedOrder: request.cookies.has("checkout_tracking"),
+    hasTrackedOrder: request.cookies.has("checkout_tracking") || true,
     provider: paymentProvider(),
     testMode: isTestMode(),
     methods,

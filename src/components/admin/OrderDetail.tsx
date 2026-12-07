@@ -167,13 +167,13 @@ export default function OrderDetail({ order, onSaved }: { order: AdminOrderDetai
         {isManual && (
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label className="font-bold" htmlFor={`note-${order.number}`}><span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} aria-hidden /> Payment instructions sent to the buyer</span></label>
-              <button type="button" onClick={resetInstructions} className="text-blue-700 underline">Reset to configured destination</button>
+              <label className="font-bold" htmlFor={`note-${order.number}`}><span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} aria-hidden /> Fresh payment details for this order</span></label>
+              <span className="text-[10px] uppercase tracking-wider text-gray-500">Rotating destination · send to buyer</span>
             </div>
             <textarea id={`note-${order.number}`} rows={5} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} className="w-full border border-gray-300 p-2 font-mono text-xs outline-none focus:border-black" />
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={alsoMessage} onChange={(e) => setAlsoMessage(e.target.checked)} />
-              Also post these instructions in the order thread (buyer sees it within 4 seconds)
+              Send these details to the customer now. They appear in the order page and buyer thread immediately.
             </label>
             <button type="button" onClick={() => void saveNote()} disabled={busy || !note.trim()} className="inline-flex items-center gap-1 bg-black px-3 py-2 font-bold uppercase text-white disabled:opacity-50">
               {busy ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Save instructions

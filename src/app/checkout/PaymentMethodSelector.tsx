@@ -63,6 +63,5 @@ export default function PaymentMethodSelector({ config, selected, onSelect, t }:
     </div>
     {selectedMethod && <p className="mt-2 text-xs text-neutral-600">{selectedMethod.description}</p>}
     {config.unavailableMethods.length > 0 && <p className="mt-2 text-xs text-neutral-600">{config.unavailableMethods.map((method) => `${method.label}: ${method.reason}`).join(" · ")}</p>}
-    {config.testMode && <p className="mt-2 text-xs text-neutral-600">{t("Test payment only. No money will be charged.")}</p>}
   </section>;
 }

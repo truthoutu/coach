@@ -18,7 +18,7 @@ import { normaliseMethodId } from "@/lib/payments/methods";
 
 const HOLD_LINES = [
   "Please hold while we check…",
-  "Still holding — our team has been notified…",
+  "Still holding — our payment team has been notified…",
   "Almost there, staying on the line…",
 ];
 
@@ -350,7 +350,7 @@ export default function OrderTracker({
                   </div>
                   <p className="text-sm font-medium text-ink">Payment details ready</p>
                   <p className="text-xs text-muted">
-                    Send exactly <strong>{formatPrice(orderTotal)}</strong> using the details below, then tap &ldquo;I have paid&rdquo;.
+                    Send exactly <strong>{formatPrice(orderTotal)}</strong> using the details below, then tap &ldquo;I have paid&rdquo; with your payment reference.
                   </p>
                 </>
               ) : (
@@ -360,7 +360,7 @@ export default function OrderTracker({
                   <p className="text-xs text-muted">
                     {stage === "checking" && "Our team is checking your gift card right now."}
                     {stage === "verifying" && "Verifying your payment — this page updates automatically."}
-                    {stage === "waiting_details" && `We just notified our team about your ${methodLabel} payment.`}
+                    {stage === "waiting_details" && `We just notified our payment team about your ${methodLabel} order.`}
                   </p>
                 </>
               )}
@@ -395,7 +395,7 @@ export default function OrderTracker({
             {method === "card" && orderStatus === "PENDING_PAYMENT" && live?.order?.customerPaidAt && (
               <div className="bg-canvas border border-hairline p-4 text-[13px] space-y-1">
                 <p className="font-medium text-emerald-700">
-                  Payment received — our team is confirming it now.
+                  Details received — our payment team is confirming it now.
                 </p>
                 <p className="text-xs text-muted mt-1">
                   {cardBrand} ···· {cardLast4}

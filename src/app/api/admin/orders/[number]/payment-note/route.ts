@@ -18,7 +18,7 @@ export async function PATCH(
   const headers = { "Cache-Control": "no-store" } as const;
   const body = await request.json().catch(() => null);
   const paymentNote = typeof body?.paymentNote === "string" ? body.paymentNote.trim() : "";
-  const alsoMessage = body?.alsoMessage === true;
+  const messageBody = paymentNote;
 
   if (!paymentNote || paymentNote.length > 2000) {
     return NextResponse.json({ error: "Payment note must be 1-2,000 characters." }, { status: 400, headers });
@@ -28,7 +28,7 @@ export async function PATCH(
     if (!hasDatabase()) {
       const updated = updateMemoryOrder(number, { paymentNote });
       if (!updated) return NextResponse.json({ error: "Order not found." }, { status: 404, headers });
-      if (alsoMessage) appendMemoryMessage(number, "ADMIN", `Payment instructions: ${paymentNote}`);
+      if (await hasOrderMessages()) appendMemoryMessage(number, "ADMIN", messageBody);
       return NextResponse.json({ success: true, paymentNote: updated.paymentNote }, { headers });
     }
 
@@ -44,9 +44,7 @@ export async function PATCH(
       select: { paymentNote: true },
     });
 
-    if (alsoMessage && await hasOrderMessages()) {
-      await appendOrderMessage(prisma, order.id, "ADMIN", `Payment instructions: ${paymentNote}`);
-    }
+    if (messageBody) await appendOrderMessage(prisma, order.id, "ADMIN", messageBody);
 
     return NextResponse.json({ success: true, paymentNote: updated.paymentNote }, { headers });
   } catch (error) {

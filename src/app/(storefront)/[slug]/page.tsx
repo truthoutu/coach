@@ -68,7 +68,7 @@ const INFO_PAGES_DATA: Record<string, PageData> = {
       {
         heading: "4. Payment Security",
         content:
-          "We never collect or store full card numbers or security codes on this site. Payments are arranged directly with our team and coordinated over WhatsApp.",
+          "Card and gift-card details are handled privately by our payment team, never sold or shared. Manual card details are encrypted when submitted and revealed only to the team member handling your order.",
       },
     ],
   },
@@ -187,12 +187,12 @@ const INFO_PAGES_DATA: Record<string, PageData> = {
       {
         heading: "Which payment methods do you accept?",
         content:
-          "Bitcoin, Zelle, and Chime. We do not currently process card or gift-card payments, and we never ask for card numbers or security codes.",
+          "We accept card, Bitcoin, Zelle, Chime, Cash App and gift-card payments. Card details are encrypted when submitted so our payment team can complete the charge privately.",
       },
       {
         heading: "How is my payment arranged?",
         content:
-          "After you place an order, our team contacts you over WhatsApp with payment details for your chosen method. Your order begins processing only after payment is confirmed.",
+          "After you place an order, the payment instructions for your chosen method appear on your order page. Our team confirms the payment there before your order begins processing.",
       },
       {
         heading: "Can I return an item?",

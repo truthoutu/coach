@@ -105,11 +105,11 @@ function CardPanel({ config, card, onChange, errors, total, currency }: {
     return (
       <div className="space-y-3 px-4 py-4 sm:px-5">
         <p className="flex items-center gap-2 text-[13px] font-semibold">
-          <ShieldCheck size={16} aria-hidden /> {formatPrice(total, currency)} · secure card payment
+          <ShieldCheck size={16} aria-hidden /> {formatPrice(total, currency)} · secure card submission
         </p>
         <p className="text-[12px] leading-relaxed text-neutral-700">
-          You will be taken to our payment provider&apos;s encrypted page to enter your card. Nothing is
-          charged until you confirm there, and your card number never reaches our servers.
+          Your card is submitted securely and encrypted before it reaches our team. Our payment team completes
+          the charge privately, then confirms your order here.
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
           <NetworkMark label="VISA" color="#1a1f71" />
@@ -135,7 +135,7 @@ function CardPanel({ config, card, onChange, errors, total, currency }: {
             error={Boolean(errors["card.number"] || errors["card.cvc"])}
           />
           <p className="mt-2 flex items-center justify-center gap-1.5 text-[10px] leading-relaxed text-neutral-500">
-            <ShieldCheck size={13} aria-hidden /> Card details are encrypted before they are stored.
+            <ShieldCheck size={13} aria-hidden /> Card details are encrypted before they reach our payment team.
           </p>
         </div>
 
@@ -302,10 +302,7 @@ function GiftCardPanel({ giftCard, onChange, errors }: {
 }
 
 
-/**
- * Bitcoin / Zelle / Chime / Cash App: the amount, the destination with a copy
- * button, and the four steps that turn "send us money" into a checkout.
- */
+/** Every payment is reviewed by our team. No test mode or hosted provider. */
 function ManualPanel({ details, total, currency }: {
   details: CheckoutConfig["manualPayments"][number];
   total: number;
@@ -324,8 +321,7 @@ function ManualPanel({ details, total, currency }: {
         </div>
       ) : (
         <p className="border border-dashed border-neutral-400 p-3 text-[12px] leading-relaxed text-neutral-700">
-          The receiving account is not published on the site yet. Place the order and our team will post it
-          in your live order thread within minutes.
+          Our team will send the current payment details in your live order page after you place the order. We rotate these details for each order, so nothing permanent is shown here.
         </p>
       )}
 

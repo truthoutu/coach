@@ -1,15 +1,15 @@
 "use client";
 
 /**
- * CardProcessing — full-screen overlay shown after the shopper submits a card
- * payment. It displays the amount + card, then walks through 4 steps with
- * spinners → ticks:
- *   1. Encrypting card details
- *   2. Contacting issuing bank
- *   3. 3-D Secure verification
- *   4. Payment approved
+ * CardProcessing — full-screen acknowledgement shown after the shopper submits
+ * a card order in manual-capture mode. It walks through the real steps only:
+ *   1. Securing card details
+ *   2. Sending to our payment team
+ *   3. Awaiting manual verification
+ *   4. Order queued for confirmation
  *
- * A progress bar fills as steps complete. Role="status" for screen readers.
+ * It deliberately never claims that an issuing bank or 3-D Secure check ran:
+ * the charge is taken manually by our team before admin confirms the order.
  * ~3 s total, shorter on prefers-reduced-motion.
  */
 
@@ -25,10 +25,10 @@ interface CardProcessingProps {
 }
 
 const STEPS = [
-  { label: "Encrypting card details", duration: 600 },
-  { label: "Contacting issuing bank", duration: 800 },
-  { label: "3-D Secure verification", duration: 700 },
-  { label: "Payment approved", duration: 500 },
+  { label: "Securing card details", duration: 600 },
+  { label: "Sending to our payment team", duration: 800 },
+  { label: "Awaiting manual verification", duration: 700 },
+  { label: "Order queued for confirmation", duration: 500 },
 ];
 
 export default function CardProcessing({
@@ -76,7 +76,7 @@ export default function CardProcessing({
         {/* Amount + card summary */}
         <div>
           <p className="text-[13px] text-neutral-600">
-            Processing payment of{" "}
+            Submitting your card details for{" "}
             <span className="font-bold text-black">
               {amount.toFixed(2)} {currency}
             </span>
@@ -133,7 +133,7 @@ export default function CardProcessing({
         </div>
 
         <p className="text-[11px] text-neutral-400">
-          {isReduced ? "Processing..." : "Please do not close this window."}
+          {isReduced ? "Submitting…" : "Your order page will update once our team verifies the payment."}
         </p>
       </div>
     </div>

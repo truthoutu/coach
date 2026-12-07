@@ -1,19 +1,10 @@
 /**
  * Merchant settlement accounts for the manual payment methods.
  *
- * Manual methods (Bitcoin, Zelle, Chime, Cash App) only work if the shopper is
- * told *exactly* where to send the money. Those destinations belong to the
- * merchant, so they are configuration, never hardcoded in a component:
- *
- *   PAYMENT_BITCOIN_ADDRESS   bc1… / 1… / 3… address
- *   PAYMENT_ZELLE_HANDLE      email or US phone registered with Zelle
- *   PAYMENT_CHIME_HANDLE      $ChimeSign or the phone/email on the account
- *   PAYMENT_CASHAPP_CASHTAG   $cashtag
- *
- * Anything left blank is treated as "not published yet": the method still works
- * (the order is created and the thread opens) but the panel and the order note
- * say the team will send the account. That is exactly how the shop is run today,
- * except now it is explicit, validated, and written down once.
+ * Receiving destinations are NOT configured here. The store rotates payment
+ * details for every order, so no permanent Bitcoin address, Zelle recipient,
+ * Chime handle or $cashtag is ever published. After checkout, the admin posts
+ * the current destination in the order thread where the customer can see it.
  *
  * This module has no `server-only` import so the same labels can be rendered on
  * the client from the checkout config payload.
@@ -46,67 +37,40 @@ export interface ManualPaymentDetails {
   ready: boolean;
 }
 
-const ENV_KEYS: Record<Exclude<ManualPaymentMethodId, "gift_card">, string> = {
-  bitcoin: "PAYMENT_BITCOIN_ADDRESS",
-  zelle: "PAYMENT_ZELLE_HANDLE",
-  chime: "PAYMENT_CHIME_HANDLE",
-  cashapp: "PAYMENT_CASHAPP_CASHTAG",
-};
-
-/** Trimmed env value, or "" when unset. */
-function setting(name: string): string {
-  return (process.env[name] ?? "").trim();
-}
-
-/** Loose structural check — a typo in an address is worse than no address. */
-function looksLikeBitcoinAddress(value: string): boolean {
-  return /^(bc1[a-z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/i.test(value);
-}
-
-function destination(
-  method: Exclude<ManualPaymentMethodId, "gift_card">,
-): ManualPaymentField | null {
-  const raw = setting(ENV_KEYS[method]);
-  if (!raw) return null;
-
-  switch (method) {
-    case "bitcoin":
-      return looksLikeBitcoinAddress(raw) ? { label: "Bitcoin address", value: raw } : null;
-    case "zelle":
-      return { label: "Zelle recipient", value: raw };
-    case "chime":
-      return { label: "Chime recipient", value: raw.startsWith("$") ? raw : `$${raw}` };
-    case "cashapp":
-      return { label: "Cash App $cashtag", value: raw.startsWith("$") ? raw : `$${raw}` };
-    default:
-      return null;
-  }
+/**
+ * The store rotates receiving details per order. No destination is ever read
+ * from environment or published on checkout — the admin sends the current
+ * Bitcoin wallet, Zelle recipient, Chime recipient or $cashtag in the order
+ * thread after the order is placed.
+ */
+function destination(_method: Exclude<ManualPaymentMethodId, "gift_card">): null {
+  return null;
 }
 
 const METHOD_STEPS: Record<ManualPaymentMethodId, string[]> = {
   bitcoin: [
-    "Place the order to get your order number and live order page.",
-    "Send exactly the order total in BTC to the address above — network fees are on top of it.",
-    "Tap “I have paid” on your order page so our team knows to check the wallet.",
-    "We confirm the transfer on-chain and move your order into processing.",
+    "Place your order to receive your order number and live order page.",
+    "Our team will post the current Bitcoin wallet address in that order page.",
+    "Send exactly the order total in BTC to the address we send. Network fees are paid separately by you.",
+    "Tap “I have paid” with the transaction ID, and we will confirm once our team verifies the transfer.",
   ],
   zelle: [
-    "Place the order to get your order number and live order page.",
-    "Send the exact amount from your bank's Zelle screen to the recipient above.",
-    "Tap “I have paid” on your order page with the name on the sending account.",
-    "We match the transfer to your order and move it into processing.",
+    "Place your order to receive your order number and live order page.",
+    "Our team will post a fresh Zelle recipient for this order in that order page.",
+    "Send exactly the order total from your bank's Zelle screen to that recipient.",
+    "Tap “I have paid” with the name on the sending account, and we will confirm once the transfer is matched.",
   ],
   chime: [
-    "Place the order to get your order number and live order page.",
-    "Send the exact amount in Chime to the recipient above.",
-    "Tap “I have paid” on your order page so our team knows to check the account.",
-    "We confirm the transfer and move your order into processing.",
+    "Place your order to receive your order number and live order page.",
+    "Our team will post the current Chime recipient for this order in that order page.",
+    "Send exactly the order total in Chime to that recipient.",
+    "Tap “I have paid” with the payment reference, and we will confirm once the transfer is matched.",
   ],
   cashapp: [
-    "Place the order to get your order number and live order page.",
-    "Send the exact amount to the $cashtag above, with your order number in the note.",
-    "Tap “I have paid” on your order page so our team knows to check the account.",
-    "We confirm the transfer and move your order into processing.",
+    "Place your order to receive your order number and live order page.",
+    "Our team will post the current $cashtag for this order in that order page.",
+    "Send exactly the order total to that $cashtag, with your order number in the note.",
+    "Tap “I have paid” with the payment note, and we will confirm once the transfer is matched.",
   ],
   gift_card: [
     "Enter the brand, the code and — if the card has one — its PIN below.",
@@ -117,7 +81,7 @@ const METHOD_STEPS: Record<ManualPaymentMethodId, string[]> = {
 };
 
 const NOTES: Record<ManualPaymentMethodId, string | null> = {
-  bitcoin: "Only send Bitcoin (BTC) on the Bitcoin network. The EUR total is fixed the moment you place the order.",
+  bitcoin: "Send Bitcoin (BTC) on the Bitcoin network only. The total is fixed when you place the order; network fees are separate.",
   zelle: "Zelle works inside the United States only. The name on the sending account must match the billing name.",
   chime: "Chime transfers are instant, but can take a few minutes to appear on our side.",
   cashapp: "Add your order number as the payment note so we can match the transfer instantly.",
@@ -149,9 +113,9 @@ export function manualPaymentMethods(): ManualPaymentDetails[] {
 }
 
 /**
- * The note stored on the order (`Order.paymentNote`) the moment it is created,
- * so the customer's order page can show the destination without waiting for an
- * admin to type it, and so support sees exactly what the shopper was told.
+ * The welcome note stored on the order (`Order.paymentNote`) the moment it is
+ * created. It deliberately contains no destination: the store rotates details,
+ * and the admin posts the current ones in the order thread.
  */
 export function manualPaymentNote(
   method: ManualPaymentMethodId,
@@ -164,18 +128,11 @@ export function manualPaymentNote(
 
   const details = manualPaymentDetails(method);
   const amountText = formatPrice(amount, currency);
-  if (details.fields.length === 0) {
-    return `${details.label}: send exactly ${amountText}. Our team will post the receiving account in this order thread.`;
-  }
-
-  const lines = [`${details.label}: send exactly ${amountText} to`];
-  for (const field of details.fields) lines.push(`${field.label}: ${field.value}`);
-  lines.push("Tap “I have paid” on your order page once the transfer is sent.");
-  return lines.join("\n");
+  return `${details.label}: send exactly ${amountText}. Our team is preparing your order-specific payment details and will post them here shortly.`;
 }
 
-/** Exposed for diagnostics: the env var each method reads. */
+/** Kept for diagnostics; destinations are now admin-posted, not env-based. */
 export function destinationEnvKey(method: ManualPaymentMethodId): string | null {
-  return method === "gift_card" ? null : ENV_KEYS[method];
+  return method === "gift_card" ? null : `ADMIN:${method.toUpperCase()}`;
 }
 

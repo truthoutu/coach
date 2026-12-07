@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hasDatabase, prisma } from "@/lib/prisma";
-import { getOrder, updateMemoryOrder } from "@/lib/checkout/store";
+import { getOrder, updateMemoryOrder, appendMemoryMessage } from "@/lib/checkout/store";
+import { appendOrderMessage, hasOrderMessages } from "@/lib/checkout/messages";
 import { notifyEmail } from "@/lib/push/messaging";
 /**
  * Node.js runtime: this route reads the order from Prisma and calls
@@ -120,6 +121,13 @@ export async function PATCH(request: Request, { params }: RouteParams) {
           where: { orderId: order.id, status: "SUBMITTED" },
           data: { status: "VERIFIED" },
         });
+      }
+
+      if (status === "CONFIRMED") {
+        const confirmBody = `Order ${order.number} is confirmed. Thank you — your payment has been verified and your order is being prepared. You can follow every update here.`;
+        if (hasDatabase() && await hasOrderMessages()) {
+          await appendOrderMessage(prisma, order.id, "ADMIN", confirmBody);
+        }
       }
 
       await pushStatusChange(order, status);

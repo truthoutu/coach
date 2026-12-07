@@ -37,8 +37,11 @@ export default function OrderMessages({ number, admin = false }: { number: strin
   if (!thread?.available) return error ? <p role="alert">{error}</p> : null;
   return <section className="border border-hairline bg-white p-4 text-left text-sm">
     <h2 className="font-bold">Order messages</h2>
+    <p className="mt-1 text-xs text-ink-soft">
+      Messages sent by our customer care team appear here and on your order page.
+    </p>
     <ul className="my-3 space-y-2">{thread.messages?.map(message => <li key={message.id} className="break-words">
-      <strong>{message.senderRole === "ADMIN" ? "Customer care" : "Customer"}</strong> · {message.body}
+      <strong>{message.senderRole === "ADMIN" ? "COACH customer care" : "You"}</strong> · {message.body}
     </li>)}</ul>
     <form onSubmit={async event => {
       event.preventDefault();

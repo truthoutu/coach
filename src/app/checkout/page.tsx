@@ -237,36 +237,22 @@ function CheckoutInner() {
       sessionStorage.setItem("coach1:checkout:source", buyNowLine ? "buy-now" : "bag");
       saveActiveOrder({ orderNumber: data.orderNumber, orderTotal: total, paymentMethod, email: contact.email });
 
-      // Manual methods have no provider page: the order is already saved with
-      // the merchant's payment instructions, so the shopper goes straight to the
-      // order tracker where they can pay and mark "I have paid".
-      if (data.manual) {
-        attemptId.current = null;
-        setOrderNumber(data.orderNumber);
-        setOrderTotal(total);
-        setPhase("payment");
-        router.replace(`/checkout?order=${encodeURIComponent(data.orderNumber)}`);
-        setProcessing(false);
-        return;
-      }
-
-      // Card: the shopper finishes on the provider's hosted page. Keep the
-      // button busy — this window is about to navigate away.
-      if (data.flow === "hosted" && !data.url) throw new Error("We couldn't start payment.");
+      // Every method — card, gift card and transfers — is manual now. The order
+      // is already saved; the shopper goes straight to the tracker where the
+      // team posts fresh payment details and confirms the payment.
+      attemptId.current = null;
+      setOrderNumber(data.orderNumber);
+      setOrderTotal(total);
       if (data.flow === "card") {
-        // Capture mode: the card was validated and encrypted by the server and
-        // the order is saved. Play the short processing animation, then hand the
-        // shopper to the tracker, which polls for admin confirmation.
-        attemptId.current = null;
-        setOrderNumber(data.orderNumber);
-        setOrderTotal(total);
         setCardProcessingData({ brand: data.summary?.brand ?? "Card", last4: data.summary?.last4 ?? "" });
         setProcessing(false);
         setProcessingCard(true);
         return;
       }
-      if (!data.url) throw new Error("We couldn't start payment.");
-      window.location.assign(String(data.url));
+      setPhase("payment");
+      router.replace(`/checkout?order=${encodeURIComponent(data.orderNumber)}`);
+      setProcessing(false);
+      return;
     } catch (error) { setSubmitError(error instanceof Error ? error.message : "We couldn't start payment."); setProcessing(false); }
   };
 

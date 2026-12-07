@@ -32,7 +32,7 @@ export async function appendOrderMessage(db: Connection, orderId: string, role: 
 async function pushReply(number: string, email: string, body: string): Promise<void> {
   try {
     await notifyEmail(email, {
-      title: "Reply from COACH",
+      title: "Update from COACH customer care",
       body: body.length > 140 ? `${body.slice(0, 137)}…` : body,
       url: `/checkout?order=${encodeURIComponent(number)}`,
       tag: `order:${number}:reply`,

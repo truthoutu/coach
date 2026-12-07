@@ -1,11 +1,12 @@
 export interface CheckoutConfig {
-  provider: "stripe" | "sandbox" | "none";
-  testMode: boolean;
+  provider: "manual";
+  testMode: false;
   methods: CheckoutMethodOption[];
   unavailableMethods: UnavailablePaymentMethod[];
   deliveryMethods: DeliveryMethod[];
   defaultDeliveryMethod: DeliveryMethodId;
   currency: string;
+  cardMode: "capture";
 }
 
 export interface CheckoutMethodOption {

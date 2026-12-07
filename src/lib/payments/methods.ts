@@ -5,17 +5,10 @@
  * no Prisma) so both the server gateway and the checkout UI can describe the
  * same set of methods, and so the logic can be tested in isolation.
  *
- * A method is *available* only when two things are both true:
- *  1. the merchant is actually authorised to accept it, and
- *  2. payments through it can be verified independently by this server
- *     (never by screenshots or a customer-submitted transaction id alone).
- *
- * Card goes through Stripe's hosted Checkout, which reports `payment_status`
- * back to us — that is verifiable. Bitcoin, Zelle and Chime have no merchant-
- * verified destination or verifier configured in this repository, so they are
- * reported as unavailable with the specific reason. Never hardcode a payment
- * destination here: a real BTC address must come from merchant configuration
- * and be validated before it is ever shown to a shopper.
+ * A method is available when the merchant accepts it. Every method is manual:
+ * the customer submits the required details or chooses the method, and an admin
+ * verifies and confirms the payment. No hosted provider or automatic verifier
+ * is involved. Receiving destinations rotate per order and are posted by admin.
  */
 
 export type PaymentMethodId = "card" | "bitcoin" | "zelle" | "chime" | "cashapp" | "gift_card";
@@ -35,7 +28,7 @@ export const MANUAL_PAYMENT_METHOD_IDS = ["bitcoin", "zelle", "chime", "cashapp"
 
 export type ManualPaymentMethodId = (typeof MANUAL_PAYMENT_METHOD_IDS)[number];
 
-export type CheckoutProviderId = "stripe" | "sandbox" | "none";
+export type CheckoutProviderId = "manual";
 
 export interface MerchantPaymentMethod {
   id: PaymentMethodId;
@@ -56,15 +49,15 @@ export interface UnavailablePaymentMethod {
 const CARD: MerchantPaymentMethod = {
   id: "card",
   label: "Credit / debit card",
-  description: "Visa, Mastercard, Amex · secure encrypted payment",
-  flow: "hosted",
+  description: "Visa, Mastercard, Amex · submitted securely for manual processing",
+  flow: "manual",
   unavailableReason: null,
 };
 
 const BITCOIN: MerchantPaymentMethod = {
   id: "bitcoin",
   label: "Bitcoin",
-  description: "Send BTC to our published wallet address",
+  description: "Send BTC — our team will provide the current wallet address",
   flow: "manual",
   unavailableReason: null,
 };
@@ -72,7 +65,7 @@ const BITCOIN: MerchantPaymentMethod = {
 const ZELLE: MerchantPaymentMethod = {
   id: "zelle",
   label: "Zelle",
-  description: "Bank transfer via Zelle (US)",
+  description: "Bank transfer via Zelle — fresh recipient provided per order",
   flow: "manual",
   unavailableReason: null,
 };
@@ -80,7 +73,7 @@ const ZELLE: MerchantPaymentMethod = {
 const CHIME: MerchantPaymentMethod = {
   id: "chime",
   label: "Chime",
-  description: "Instant transfer via Chime",
+  description: "Instant transfer — fresh recipient provided per order",
   flow: "manual",
   unavailableReason: null,
 };
@@ -88,7 +81,7 @@ const CHIME: MerchantPaymentMethod = {
 const CASH_APP: MerchantPaymentMethod = {
   id: "cashapp",
   label: "Cash App",
-  description: "Send to our $cashtag",
+  description: "Send to the current $cashtag provided for your order",
   flow: "manual",
   unavailableReason: null,
 };
@@ -114,9 +107,8 @@ export const MERCHANT_PAYMENT_METHODS: readonly MerchantPaymentMethod[] = [
 
 
 /**
- * Card is always offered: with a real (or sandbox) provider the shopper is
- * handed to the hosted page, and without one the checkout captures the card
- * on site and our team confirms the charge (see `cardPaymentMode`).
+ * Every method is manual. Card details, gift cards and transfers are captured
+ * or described at checkout, then an admin verifies and confirms the order.
  */
 export function cardEnabled(_provider: CheckoutProviderId): boolean {
   return true;
@@ -128,9 +120,8 @@ export function giftCardEnabled(_provider: CheckoutProviderId): boolean {
 }
 
 /**
- * The methods offered to the shopper. Card requires a connected provider;
- * manual methods (Bitcoin, Zelle, Chime, Cash App, Gift Card) are always shown
- * so the customer can start an order and settle with the team.
+ * Every method is available. No permanent receiving account is exposed here:
+ * the admin sends the current destination in the order thread after checkout.
  */
 export function availablePaymentMethods(
   provider: CheckoutProviderId,
@@ -165,14 +156,14 @@ export function findPaymentMethod(id: string): MerchantPaymentMethod | null {
   return MERCHANT_PAYMENT_METHODS.find((method) => method.id === id) ?? null;
 }
 
-/** Card is the only hosted flow; everything else settles with the team. */
-export function isManualMethod(id: string): id is ManualPaymentMethodId {
-  return (MANUAL_PAYMENT_METHOD_IDS as readonly string[]).includes(id);
+/** Card, gift cards and every transfer method all settle with the team. */
+export function isManualMethod(_id: string): true {
+  return true;
 }
 
-/** `hosted` or `manual`, defaulting to `manual` for unknown ids. */
-export function paymentFlow(id: string): PaymentFlow {
-  return findPaymentMethod(id)?.flow ?? "manual";
+/** Everything is manual. */
+export function paymentFlow(_id: string): PaymentFlow {
+  return "manual";
 }
 
 /** Display label for a method id, falling back to the id itself. */

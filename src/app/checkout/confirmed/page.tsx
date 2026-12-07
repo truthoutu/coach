@@ -37,8 +37,7 @@ type VerifyState =
 function ConfirmationInner() {
   const params = useSearchParams();
   const { clearCart } = useCart();
-  const sessionId = params.get("session_id") ?? "";
-  const provider = params.get("provider") ?? null;
+  const number = params.get("order") ?? "";
 
   const [state, setState] = useState<VerifyState>({ status: "loading" });
   const started = useRef(false);
@@ -48,8 +47,7 @@ function ConfirmationInner() {
     started.current = true;
 
     const verify = async (attempt: number) => {
-      const query = new URLSearchParams({ session_id: sessionId });
-      if (provider) query.set("provider", provider);
+      const query = new URLSearchParams({ order: number });
 
       try {
         const res = await fetch(`/api/checkout/verify?${query.toString()}`, { cache: "no-store" });
@@ -105,7 +103,7 @@ function ConfirmationInner() {
     };
 
     void verify(0);
-  }, [sessionId, provider]);
+  }, [number]);
 
   if (state.status === "paid") {
     return <PaidView order={state.order} />;
@@ -212,7 +210,7 @@ function ReviewView({ message, orderNumber }: { message: string; orderNumber: st
         <Clock className="h-7 w-7" strokeWidth={1.25} />
         <h1 className="headline-serif mt-4 text-3xl">Payment under review</h1>
         <p className="mt-3 text-[13px] leading-relaxed text-muted">
-          {message} Order {orderNumber}.
+          Our team is reviewing your payment{orderNumber ? ` for order ${orderNumber}` : ""}. We will update this page once it is confirmed.
         </p>
         <Link href="/" className="btn-outline mt-8">
           Return to Home

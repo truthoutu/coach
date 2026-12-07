@@ -32,30 +32,26 @@ export interface UnavailablePaymentMethod {
 
 /** What `/api/checkout/config` tells the checkout screen it may render. */
 export interface CheckoutConfig {
+  /** Kept for the checkout footer link; manual orders are tracked by order number. */
   hasTrackedOrder: boolean;
-  provider: CheckoutProvider;
-  /** True whenever a real charge is impossible (Stripe test keys, local sandbox). */
-  testMode: boolean;
-  /** Empty when no provider is connected — the UI then offers no payment method. */
+  /**
+   * Manual payment only. Card details, gift cards and every transfer method are
+   * reviewed and confirmed by our team; no provider or sandbox is involved.
+   */
+  provider: "manual";
+  /** Always false: live payments are real and confirmed by a human. */
+  testMode: false;
   methods: CheckoutMethodOption[];
-  /** Methods that exist in the merchant's vocabulary but cannot be enabled yet. */
   unavailableMethods: UnavailablePaymentMethod[];
   /**
-   * Where to send the money for each manual method (Bitcoin address, Zelle
-   * recipient, …), including the steps the shopper should follow.
+   * Method labels/steps only. Receiving details are deliberately not published
+   * here: the store rotates them per order and the admin sends them in the thread.
    */
   manualPayments: ManualPaymentDetails[];
   deliveryMethods: DeliveryMethod[];
   defaultDeliveryMethod: DeliveryMethodId;
   currency: string;
-  /**
-   * How the card is settled when no hosted provider is connected.
-   * - "capture"  the checkout collects the card on site and our team confirms
-   *              the charge (on-site capture).
-   * - "hosted"   the shopper is handed to the provider's page.
-   * - null       when a provider is connected (the card form is irrelevant).
-   */
-  cardMode: "capture" | "hosted" | null;
+  cardMode: "capture";
 }
 
 /** A postal address exactly as it is typed into the checkout forms. */

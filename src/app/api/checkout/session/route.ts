@@ -16,7 +16,7 @@ import {
   cardPaymentMode,
 } from "@/lib/payments";
 import { manualPaymentNote } from "@/lib/payments/accounts";
-import { isManualMethod, type PaymentMethodId } from "@/lib/payments/methods";
+import { isManualMethod, type ManualPaymentMethodId, type PaymentMethodId } from "@/lib/payments/methods";
 import { validateGiftCardSubmission, encryptGiftCardSecret, last4OfCode } from "@/lib/gift-cards";
 import type { CardInput } from "@/lib/checkout/card";
 import { cardSummary, encryptCardDetails, validateCardDetails } from "@/lib/payments/card-vault";
@@ -64,9 +64,9 @@ interface CheckoutAttempt {
   /** Only set for hosted and card flows. */
   url: string | null;
   orderNumber: string;
-  /** Provider session id, or null for manual methods. */
-  sessionId: string | null;
-  provider: "sandbox" | "stripe" | "none";
+  /** Manual checkout never redirects: all confirmations are done by an admin. */
+  sessionId: null;
+  provider: "manual";
   method: PaymentMethodId;
   total: number;
   currency: string;
@@ -98,16 +98,6 @@ function attemptResponse(attempt: CheckoutAttempt) {
     },
     { headers: NO_STORE },
   );
-
-  // The cookie lets the confirmation screen find the payment session after a
-  // provider redirect. Manual orders have no session, so they keep whatever
-  // cookie they already had.
-  if (attempt.sessionId) {
-    response.cookies.set("checkout_tracking", attempt.sessionId, {
-      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
-      path: "/api/checkout", maxAge: attempt.provider === "sandbox" ? 3600 : 60 * 60 * 24 * 30,
-    });
-  }
   return response;
 }
 
@@ -314,9 +304,9 @@ async function startSession(input: {
 
   let paymentNote: string | null;
   if (captureCard && summary) {
-    paymentNote = `Card payment authorised — ${summary.brand} ···· ${summary.last4}. Our team is confirming the charge.`;
-  } else if (manual) {
-    paymentNote = manualPaymentNote(method, priced.totals.total, priced.totals.currency);
+    paymentNote = `Card details submitted securely — ${summary.brand} ···· ${summary.last4}. Our payment team is confirming the charge.`;
+  } else if (manual && method !== "card") {
+    paymentNote = manualPaymentNote(method as ManualPaymentMethodId, priced.totals.total, priced.totals.currency);
   } else {
     paymentNote = "Card payment started on our secure payment page.";
   }
@@ -357,7 +347,7 @@ async function startSession(input: {
       url: null,
       orderNumber,
       sessionId: null,
-      provider: "none",
+      provider: "manual",
       method,
       total: priced.totals.total,
       currency: priced.totals.currency,
@@ -368,58 +358,12 @@ async function startSession(input: {
     return attemptResponse(attempt);
   }
 
-  if (manual) {
-    const attempt: CheckoutAttempt = {
-      flow: "manual",
-      url: null,
-      orderNumber,
-      sessionId: null,
-      provider: paymentProvider(),
-      method,
-      total: priced.totals.total,
-      currency: priced.totals.currency,
-      expiresAt: Date.now() + ATTEMPT_TTL_MS,
-    };
-    if (attemptId) attempts().set(attemptId, attempt);
-    return attemptResponse(attempt);
-  }
-
-  let session: Awaited<ReturnType<typeof createPaymentSession>>;
-  try {
-    session = await createPaymentSession(
-      {
-        orderNumber,
-        email,
-        currency: priced.totals.currency,
-        lines: priced.lines.map((line) => ({
-          name: line.name,
-          description: line.colourway ? `Colour: ${line.colourway}` : undefined,
-          unitPrice: line.unitPrice,
-          quantity: line.quantity,
-          image: line.image,
-        })),
-        shipping: { label: priced.deliveryLabel, amount: priced.totals.shippingCost },
-        discount: priced.discount
-          ? { label: priced.discount.label, amount: priced.discount.amount }
-          : null,
-        total: priced.totals.total,
-      },
-      origin,
-    );
-  } catch (error) {
-    console.error("Could not create payment session", orderNumber, error);
-    return NextResponse.json(
-      { error: "We couldn't reach the payment provider. Please try again." },
-      { status: 502, headers: NO_STORE },
-    );
-  }
-
   const attempt: CheckoutAttempt = {
-    flow: "hosted",
-    url: session.url,
+    flow: "manual",
+    url: null,
     orderNumber,
-    sessionId: session.sessionId,
-    provider: session.provider,
+    sessionId: null,
+    provider: "manual",
     method,
     total: priced.totals.total,
     currency: priced.totals.currency,
