@@ -8,7 +8,9 @@ export async function GET(
   { params }: { params: Promise<{ number: string }> }
 ) {
   const { number } = await params;
-  const email = request.nextUrl.searchParams.get("email")?.trim() || "";
+  const email = request.nextUrl.searchParams.get("email")?.trim().toLowerCase() || "";
+
+  if (!email) return NextResponse.json({ error: "Order not found." }, { status: 404 });
 
   if (!hasDatabase()) {
     return NextResponse.json(
@@ -30,8 +32,8 @@ export async function GET(
       );
     }
 
-    // Verify email for customer access
-    if (email && order.email.toLowerCase() !== email.toLowerCase()) {
+    // Verify email for customer access. Always required.
+    if (order.email.toLowerCase() !== email) {
       return NextResponse.json(
         { error: "Order not found." },
         { status: 404 }
@@ -77,6 +79,7 @@ export async function POST(
     const body = await request.json();
     const messageBody = typeof body?.body === "string" ? body.body.trim() : "";
     const paid = body?.paid === true;
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
 
     if (!messageBody || messageBody.length > 1000) {
       return NextResponse.json(
@@ -90,7 +93,7 @@ export async function POST(
       select: { id: true, email: true },
     });
 
-    if (!order) {
+    if (!order || order.email.toLowerCase() !== email) {
       return NextResponse.json(
         { error: "Order not found." },
         { status: 404 }

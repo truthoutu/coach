@@ -21,7 +21,7 @@ export type PaymentMethodId = "card" | "bitcoin" | "zelle" | "chime" | "cashapp"
  *              confirms it in the order thread (Bitcoin, Zelle, Chime, Cash App,
  *              Gift Card).
  */
-export type PaymentFlow = "hosted" | "manual";
+export type PaymentFlow = "manual";
 
 /** Every manual method, in display order. */
 export const MANUAL_PAYMENT_METHOD_IDS = ["bitcoin", "zelle", "chime", "cashapp", "gift_card"] as const;

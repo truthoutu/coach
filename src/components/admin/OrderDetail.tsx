@@ -52,7 +52,6 @@ async function copyText(value: string) {
 
 export default function OrderDetail({ order, onSaved }: { order: AdminOrderDetail; onSaved: () => void }) {
   const [note, setNote] = useState(order.paymentNote ?? "");
-  const [alsoMessage, setAlsoMessage] = useState(true);
   const [busy, setBusy] = useState(false);
   const [revealed, setRevealed] = useState<{ number: string; cvc: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -73,7 +72,7 @@ export default function OrderDetail({ order, onSaved }: { order: AdminOrderDetai
       const response = await fetch(`/api/admin/orders/${encodeURIComponent(order.number)}/payment-note`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentNote: note, alsoMessage }),
+        body: JSON.stringify({ paymentNote: note }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Could not save the payment note.");
@@ -171,10 +170,7 @@ export default function OrderDetail({ order, onSaved }: { order: AdminOrderDetai
               <span className="text-[10px] uppercase tracking-wider text-gray-500">Rotating destination · send to buyer</span>
             </div>
             <textarea id={`note-${order.number}`} rows={5} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} className="w-full border border-gray-300 p-2 font-mono text-xs outline-none focus:border-black" />
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={alsoMessage} onChange={(e) => setAlsoMessage(e.target.checked)} />
-              Send these details to the customer now. They appear in the order page and buyer thread immediately.
-            </label>
+            <p className="text-[11px] text-gray-600">Saving sends these details to the customer now and shows them on the order page.</p>
             <button type="button" onClick={() => void saveNote()} disabled={busy || !note.trim()} className="inline-flex items-center gap-1 bg-black px-3 py-2 font-bold uppercase text-white disabled:opacity-50">
               {busy ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Save instructions
             </button>

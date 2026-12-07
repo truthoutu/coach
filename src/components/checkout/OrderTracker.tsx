@@ -101,7 +101,7 @@ export default function OrderTracker({
 
   const poll = useCallback(async () => {
     try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}/live`);
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}/live?email=${encodeURIComponent(email)}`);
       if (res.ok) {
         const data = await res.json();
         setLive(data);
@@ -114,7 +114,7 @@ export default function OrderTracker({
     } catch (err) {
       console.error("Poll network error:", err);
     }
-  }, [orderNumber]);
+  }, [orderNumber, email]);
 
   useEffect(() => {
     const id = setInterval(poll, 4000);
@@ -167,7 +167,7 @@ export default function OrderTracker({
       await fetch(`/api/orders/${encodeURIComponent(orderNumber)}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body, paid: markPaid }),
+        body: JSON.stringify({ body, paid: markPaid, email }),
       });
       if (markPaid) setPaidClicked(true);
       void poll();
@@ -382,7 +382,7 @@ export default function OrderTracker({
             {stage === "verifying" && (
               <div className="bg-canvas border border-hairline p-4 text-[13px]">
                 <p className="font-medium">
-                  Payment received — our team is confirming it now.
+                  Details submitted — our payment team is processing it.
                 </p>
                 <p className="text-xs text-muted mt-1">
                   You&apos;ll see the confirmation here automatically the moment it checks out.
@@ -407,10 +407,10 @@ export default function OrderTracker({
                 shopper came back before confirming. */}
             {method === "card" && orderStatus === "PENDING_PAYMENT" && !live?.order?.customerPaidAt && (
               <div className="bg-canvas border border-hairline p-4 text-[13px] space-y-1">
-                <p className="font-medium">Your card payment is not complete yet.</p>
+                <p className="font-medium">Your card details were submitted securely.</p>
                 <p className="text-xs text-muted mt-1">
-                  Total due: <strong>{formatPrice(orderTotal)}</strong>. If you closed the secure payment
-                  page before confirming, contact our team and we&apos;ll send a fresh link.
+                  Total due: <strong>{formatPrice(orderTotal)}</strong>. Our payment team will complete the charge
+                  manually and confirm this order here.
                 </p>
               </div>
             )}

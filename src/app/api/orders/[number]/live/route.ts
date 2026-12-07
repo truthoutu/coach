@@ -9,10 +9,11 @@ export async function GET(
   { params }: { params: Promise<{ number: string }> }
 ) {
   const { number } = await params;
-  const email = request.nextUrl.searchParams.get("email")?.trim() || "";
+  const email = request.nextUrl.searchParams.get("email")?.trim().toLowerCase() || "";
+  if (!email) return NextResponse.json({ error: "Order not found." }, { status: 404 });
 
   const stored = await getOrder(number);
-  if (!stored || (email && stored.email.toLowerCase() !== email.toLowerCase())) {
+  if (!stored || stored.email.toLowerCase() !== email) {
     return NextResponse.json({ error: "Order not found." }, { status: 404 });
   }
 
@@ -51,8 +52,8 @@ export async function GET(
       );
     }
 
-    // Verify email if provided (for customer access)
-    if (email && order.email.toLowerCase() !== email.toLowerCase()) {
+    // Customer access requires the email saved on the order.
+    if (order.email.toLowerCase() !== email) {
       return NextResponse.json(
         { error: "Order not found." },
         { status: 404 }

@@ -211,9 +211,7 @@ function CheckoutInner() {
     event.preventDefault();
     if (processing || refreshing || !config || !quote || config.methods.length === 0 || !paymentMethod) return;
     const errors = validateCheckout({ email: contact.email, phone: contact.phone, billing, delivery: sameAsBilling ? null : delivery });
-    // Card fields are only collected here when we are in capture mode (no hosted
-    // provider). A real Stripe key takes the card on its own page, so there is
-    // nothing to validate client-side.
+    // Card fields are collected on-site for manual processing and encrypted before storage.
     if (paymentMethod === "card" && config.cardMode === "capture") {
       const cardErrors = validateCard(card);
       for (const [field, message] of Object.entries(cardErrors)) errors[`card.${field}`] = message;
@@ -433,9 +431,8 @@ function CheckoutInner() {
         </dl>
       </section>
       <PaymentMethodSelector config={config} selected={paymentMethod} onSelect={setPaymentMethod} t={t} />
-      {/* The details for whichever tile is selected: card fields (sandbox),
-          the merchant's Bitcoin address / Zelle recipient / $cashtag with a
-          copy button, or the gift-card form. */}
+      {/* The details for whichever tile is selected: secure card fields,
+          the gift-card form, or the instructions for a rotating manual transfer. */}
       {paymentMethod && (
         <PaymentDetails
           config={config}

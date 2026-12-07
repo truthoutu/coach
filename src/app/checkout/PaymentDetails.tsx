@@ -97,9 +97,8 @@ function CardPanel({ config, card, onChange, errors, total, currency }: {
   total: number;
   currency: string;
 }) {
-  // We collect the card on site whenever the server says capture mode. A real
-  // Stripe key takes the card on its own hosted page, so there is nothing to
-  // type here and the shopper is told exactly that.
+  // We collect the card on site for manual processing. The team takes the charge
+  // privately and confirms the order after it settles.
   const cardMode = config.cardMode === "capture";
   if (!cardMode) {
     return (

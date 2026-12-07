@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
  */
 
 const FID_PATTERN = /^[A-Za-z0-9_:.-]{8,2048}$/;
-const KNOWN_TOPICS = new Set(["orders", "drops", "editorial"]);
+const KNOWN_TOPICS = new Set(["orders", "drops", "editorial", "admin-orders"]);
 
 /** 20 registrations per minute per address: generous for a human, not a loop. */
 const LIMIT = 20;

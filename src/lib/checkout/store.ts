@@ -162,7 +162,7 @@ export async function saveOrder(
   } | null = null
 ): Promise<void> {
   if (!hasDatabase()) {
-    if (process.env.NODE_ENV === "production" || process.env.STRIPE_SECRET_KEY) throw new Error("Order storage is unavailable.");
+    if (process.env.NODE_ENV === "production") throw new Error("Order storage is unavailable.");
     remember(order);
     return;
   }

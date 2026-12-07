@@ -3,6 +3,8 @@ import { hasDatabase, prisma } from "@/lib/prisma";
 import { getOrder, updateMemoryOrder, appendMemoryMessage } from "@/lib/checkout/store";
 import { appendOrderMessage, hasOrderMessages } from "@/lib/checkout/messages";
 import { notifyEmail } from "@/lib/push/messaging";
+import { notifyCustomer } from "@/lib/customer-notifications";
+import { adminPassword, isAdminBasicAuth } from "@/lib/adminAuth";
 /**
  * Node.js runtime: this route reads the order from Prisma and calls
  * `firebase-admin`, neither of which can run on Edge.
@@ -76,6 +78,14 @@ async function pushStatusChange(
 }
 
 export async function PATCH(request: Request, { params }: RouteParams) {
+  const password = adminPassword();
+  if (!password || !isAdminBasicAuth(request.headers.get("authorization") ?? "", password)) {
+    return NextResponse.json({ error: "Administrator sign-in required." }, {
+      status: 401,
+      headers: { ...NO_STORE, "WWW-Authenticate": 'Basic realm="Store administration", charset="UTF-8"' },
+    });
+  }
+
   const { number } = await params;
   const body = await request.json().catch(() => ({}));
   const action = typeof body?.action === "string" ? body.action : "";
@@ -128,6 +138,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
         if (hasDatabase() && await hasOrderMessages()) {
           await appendOrderMessage(prisma, order.id, "ADMIN", confirmBody);
         }
+        await notifyCustomer(order.email, order.number, "Payment confirmed", confirmBody);
       }
 
       await pushStatusChange(order, status);

@@ -7,14 +7,14 @@
 import type { DeliveryMethod, DeliveryMethodId } from "./delivery";
 import type { ManualPaymentDetails } from "@/lib/payments/accounts";
 
-/** Which payment backend the deployment is wired to. */
-export type CheckoutProvider = "stripe" | "sandbox" | "none";
+/** Manual payment only; no provider or sandbox is wired to this store. */
+export type CheckoutProvider = "manual";
 
 /** All payment methods the merchant recognises — only some are enabled. */
 export type PaymentMethodId = "card" | "bitcoin" | "zelle" | "chime" | "cashapp" | "gift_card";
 
-/** How the money moves for a method: through the provider, or via the team. */
-export type PaymentFlow = "hosted" | "manual";
+/** Every method is handled by the team. */
+export type PaymentFlow = "manual";
 
 export interface CheckoutMethodOption {
   id: PaymentMethodId;

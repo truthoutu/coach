@@ -103,7 +103,7 @@ export function manualPaymentDetails(method: ManualPaymentMethodId): ManualPayme
     fields: field ? [field] : [],
     steps: METHOD_STEPS[method],
     note: NOTES[method] ?? null,
-    ready: method === "gift_card" ? true : Boolean(field),
+    ready: true,
   };
 }
 

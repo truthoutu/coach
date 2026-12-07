@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { hasDatabase, prisma } from "@/lib/prisma";
 import { appendMemoryMessage, getOrder, updateMemoryOrder } from "@/lib/checkout/store";
 import { appendOrderMessage, hasOrderMessages } from "@/lib/checkout/messages";
+import { notifyCustomer } from "@/lib/customer-notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function PATCH(
 
     const order = await prisma.order.findUnique({
       where: { number },
-      select: { id: true, paymentNote: true },
+      select: { id: true, email: true, paymentNote: true },
     });
     if (!order) return NextResponse.json({ error: "Order not found." }, { status: 404, headers });
 
@@ -44,7 +45,8 @@ export async function PATCH(
       select: { paymentNote: true },
     });
 
-    if (messageBody) await appendOrderMessage(prisma, order.id, "ADMIN", messageBody);
+    if (await hasOrderMessages()) await appendOrderMessage(prisma, order.id, "ADMIN", messageBody);
+    await notifyCustomer(order.email, number, "Payment details for your order", messageBody);
 
     return NextResponse.json({ success: true, paymentNote: updated.paymentNote }, { headers });
   } catch (error) {

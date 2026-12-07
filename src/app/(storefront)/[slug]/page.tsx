@@ -182,7 +182,7 @@ const INFO_PAGES_DATA: Record<string, PageData> = {
       {
         heading: "How do I place an order?",
         content:
-          "Add items to your bag, checkout with your shipping details, then choose a payment method. We'll save your order, arrange payment with you on WhatsApp, and process it once payment is confirmed.",
+          "Add items to your bag, checkout with your shipping details, then choose a payment method. We'll save your order, post your payment instructions on the order page, and process it once payment is confirmed.",
       },
       {
         heading: "Which payment methods do you accept?",
