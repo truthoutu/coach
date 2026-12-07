@@ -14,12 +14,14 @@ import {
   isMethodAvailable,
   paymentProvider,
   cardPaymentMode,
+  paymentMethodLabel,
 } from "@/lib/payments";
 import { manualPaymentNote } from "@/lib/payments/accounts";
 import { isManualMethod, type ManualPaymentMethodId, type PaymentMethodId } from "@/lib/payments/methods";
 import { validateGiftCardSubmission, encryptGiftCardSecret, last4OfCode } from "@/lib/gift-cards";
 import type { CardInput } from "@/lib/checkout/card";
 import { cardSummary, encryptCardDetails, validateCardDetails } from "@/lib/payments/card-vault";
+import { notifyAdminNewOrder } from "@/lib/admin-notifications";
 
 /**
  * Starts a hosted payment session.
@@ -340,6 +342,15 @@ async function startSession(input: {
   // Persist once: if the provider call fails we still own a numbered order the
   // shopper can reference, and the attempt memo is keyed on that number.
   await saveOrder(order, giftCardRecord);
+
+  // Alert staff immediately: this order is PENDING_PAYMENT and needs manual
+  // payment details + confirmation. Never fail checkout if the alert cannot send.
+  await notifyAdminNewOrder({
+    number: orderNumber,
+    customerName: order.customerName,
+    amount: `${order.currency} ${order.total.toFixed(2)}`,
+    method: paymentMethodLabel(method),
+  });
 
   if (captureCard) {
     const attempt: CheckoutAttempt = {

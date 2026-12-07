@@ -121,6 +121,7 @@ export default function AdminPage() {
   const [openDetail, setOpenDetail] = useState<string | null>(null);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [updatingOrder, setUpdatingOrder] = useState<string | null>(null);
+  const [newOrders, setNewOrders] = useState<Order[]>([]);
 
   // Upload & Toast state
   const [uploading, setUploading] = useState(false);
@@ -130,6 +131,36 @@ export default function AdminPage() {
     fetchProducts();
     fetchCampaigns();
     fetchOrders();
+  }, []);
+
+  /** Poll for orders that need manual action and alert the admin immediately. */
+  useEffect(() => {
+    let cancelled = false;
+    let known = new Set<string>();
+    async function checkNewOrders() {
+      try {
+        const res = await fetch("/api/orders", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const incoming: Order[] = data.orders || [];
+        if (cancelled) return;
+        if (known.size > 0) {
+          const pending = incoming.filter((order) => order.status === "PENDING_PAYMENT");
+          const fresh = pending.filter((order) => !known.has(order.number));
+          if (fresh.length > 0) {
+            setNewOrders(fresh);
+            try {
+              const audio = new Audio("/new-order.wav");
+              void audio.play().catch(() => undefined);
+            } catch { /* browser blocked sound */ }
+          }
+        }
+        known = new Set(incoming.map((order) => order.number));
+      } catch { /* offline — next poll will catch it */ }
+    }
+    void checkNewOrders();
+    const id = setInterval(checkNewOrders, 10000);
+    return () => { cancelled = true; clearInterval(id); };
   }, []);
 
   async function fetchProducts(status: "ALL" | "ACTIVE" | "DRAFT" = statusFilter) {
@@ -403,6 +434,26 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-gray-100 text-gray-900 font-sans flex">
+      {newOrders.length > 0 && (
+        <div className="fixed top-4 right-4 z-[100] w-[min(420px,calc(100vw-2rem))] border border-emerald-700 bg-emerald-50 p-4 shadow-xl">
+          <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">New order needs payment details</p>
+          <p className="mt-1 text-sm text-emerald-900">
+            {newOrders.map((order) => `${order.number} · ${order.customerName} · ${formatPrice(order.total, order.currency)}`).join(" · ")}
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => { setActiveNav("orders"); setNewOrders([]); }}
+              className="bg-emerald-700 px-3 py-2 text-xs font-bold uppercase text-white"
+            >
+              Open orders
+            </button>
+            <button type="button" onClick={() => setNewOrders([])} className="border border-emerald-700 px-3 py-2 text-xs font-bold uppercase text-emerald-800">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       {/* SIDEBAR NAVIGATION (Desktop) */}
       <aside className="hidden lg:flex w-64 bg-slate-900 text-white flex-col justify-between p-6 flex-shrink-0 border-r border-slate-800">
         <div className="space-y-8">
