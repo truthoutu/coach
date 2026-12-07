@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasDatabase, prisma } from "@/lib/prisma";
+import { notifyAdminCustomerPaid } from "@/lib/admin-notifications";
+import { formatPrice } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -90,7 +92,7 @@ export async function POST(
 
     const order = await prisma.order.findUnique({
       where: { number },
-      select: { id: true, email: true },
+      select: { id: true, email: true, customerName: true, total: true, currency: true, paymentMethod: true, customerPaidAt: true },
     });
 
     if (!order || order.email.toLowerCase() !== email) {
@@ -111,12 +113,23 @@ export async function POST(
       },
     });
 
-    // If customer marked as paid, update order
+    // If customer marked as paid, update order and alert staff only on the
+    // first transition so repeated taps do not spam the admin.
     if (paid) {
+      const firstNotice = !order.customerPaidAt;
       await prisma.order.update({
         where: { id: order.id },
         data: { customerPaidAt: new Date() },
       });
+      if (firstNotice) {
+        await notifyAdminCustomerPaid({
+          number,
+          customerName: order.customerName,
+          amount: formatPrice(order.total.toNumber(), order.currency),
+          method: order.paymentMethod,
+          message: messageBody,
+        });
+      }
     }
 
     return NextResponse.json({ success: true });

@@ -30,3 +30,32 @@ export async function notifyAdminNewOrder(input: {
     console.error("[admin] new-order push failed", input.number, error);
   }
 }
+
+/**
+ * Customer clicked "I have paid" — admin must verify the payment. Similar to
+ * new-order alerts, this goes to `admin-orders` devices and never fails the
+ * customer request if push is unavailable.
+ */
+export async function notifyAdminCustomerPaid(input: {
+  number: string;
+  customerName: string;
+  amount: string;
+  method: string;
+  message: string;
+}): Promise<void> {
+  try {
+    await broadcast(
+      {
+        title: "Customer says paid — verify now",
+        body: `${input.number} · ${input.customerName || "Customer"} · ${input.amount} · ${input.method}. ${input.message}`.slice(0, 500),
+        url: "/admin",
+        tag: `customer-paid:${input.number}`,
+        kind: "TRANSACTIONAL",
+      },
+      { topic: "admin-orders" },
+    );
+  } catch (error) {
+    console.error("[admin] customer-paid push failed", input.number, error);
+  }
+}
+

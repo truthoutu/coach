@@ -122,6 +122,7 @@ export default function AdminPage() {
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [updatingOrder, setUpdatingOrder] = useState<string | null>(null);
   const [newOrders, setNewOrders] = useState<Order[]>([]);
+  const [paidNotices, setPaidNotices] = useState<Order[]>([]);
 
   // Upload & Toast state
   const [uploading, setUploading] = useState(false);
@@ -137,6 +138,7 @@ export default function AdminPage() {
   useEffect(() => {
     let cancelled = false;
     let known = new Set<string>();
+    let knownPaid = new Set<string>();
     async function checkNewOrders() {
       try {
         const res = await fetch("/api/orders", { cache: "no-store" });
@@ -154,6 +156,17 @@ export default function AdminPage() {
               void audio.play().catch(() => undefined);
             } catch { /* browser blocked sound */ }
           }
+
+          const paid = pending.filter((order) => order.customerPaidAt);
+          const freshPaid = paid.filter((order) => !knownPaid.has(`${order.number}:${order.customerPaidAt}`));
+          if (freshPaid.length > 0) {
+            setPaidNotices(freshPaid);
+            try {
+              const audio = new Audio("/new-order.wav");
+              void audio.play().catch(() => undefined);
+            } catch { /* browser blocked sound */ }
+          }
+          knownPaid = new Set(paid.map((order) => `${order.number}:${order.customerPaidAt}`));
         }
         known = new Set(incoming.map((order) => order.number));
       } catch { /* offline — next poll will catch it */ }
@@ -451,6 +464,18 @@ export default function AdminPage() {
             <button type="button" onClick={() => setNewOrders([])} className="border border-emerald-700 px-3 py-2 text-xs font-bold uppercase text-emerald-800">
               Dismiss
             </button>
+          </div>
+        </div>
+      )}
+      {paidNotices.length > 0 && (
+        <div className="fixed top-4 left-4 z-[100] w-[min(420px,calc(100vw-2rem))] border border-sky-700 bg-sky-50 p-4 shadow-xl">
+          <p className="text-xs font-bold uppercase tracking-wider text-sky-800">Customer says paid — verify now</p>
+          <p className="mt-1 text-sm text-sky-900">
+            {paidNotices.map((order) => `${order.number} · ${order.customerName} · ${formatPrice(order.total, order.currency)}`).join(" · ")}
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => { setActiveNav("orders"); setPaidNotices([]); }} className="bg-sky-700 px-3 py-2 text-xs font-bold uppercase text-white">Open orders</button>
+            <button type="button" onClick={() => setPaidNotices([])} className="border border-sky-700 px-3 py-2 text-xs font-bold uppercase text-sky-800">Dismiss</button>
           </div>
         </div>
       )}

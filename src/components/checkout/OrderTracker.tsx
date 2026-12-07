@@ -543,7 +543,7 @@ export default function OrderTracker({
             {!effectivelyPaid && isManual && method !== "gift_card" && (
               <button
                 type="button"
-                onClick={() => sendMessage(`💸 I have paid (${methodLabel}) — please verify.`, true)}
+                onClick={() => sendMessage(`Payment submitted for ${methodLabel} order ${orderNumber}. Please verify and confirm.`, true)}
                 disabled={sendingMsg}
                 className="btn-primary w-full disabled:opacity-60"
               >
