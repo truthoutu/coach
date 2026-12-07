@@ -125,6 +125,10 @@ function CheckoutInner() {
       const stored = loadActiveOrder();
       const number = fromUrl || stored?.orderNumber || "";
       if (!number) { if (!cancelled) setRestoring(false); return; }
+      // The form state does not survive a reload, but the address does. Without
+      // it the tracker cannot offer order-specific notifications, and an opt-in
+      // made there would be saved with no address to match the order against.
+      if (stored?.email) setContact((current) => (current.email ? current : { ...current, email: stored.email }));
       if (stored && stored.orderNumber === number) {
         setOrderNumber(stored.orderNumber);
         setOrderTotal(stored.orderTotal);

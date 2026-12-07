@@ -57,6 +57,8 @@ export interface PushContextValue {
   disable: () => Promise<void>;
   sendTest: () => Promise<void>;
   saveTopics: (topics: string[]) => Promise<void>;
+  /** Links an already-enabled browser to an order address. Never prompts. */
+  linkEmail: (email?: string) => Promise<void>;
 }
 
 const PushContext = createContext<PushContextValue | null>(null);
@@ -199,6 +201,8 @@ export default function PushProvider({ children }: { children: React.ReactNode }
   // disabled. Both are subscriptions because FCM can reissue or revoke an
   // installation long after the click that enabled it.
   const lastUploaded = useRef<string | null>(null);
+  /** The `${fid}:${address}` pair already sent, so a tracker mount cannot loop. */
+  const linkedEmail = useRef<string | null>(null);
 
   useEffect(() => {
     if (status !== "on") return;
@@ -339,6 +343,34 @@ export default function PushProvider({ children }: { children: React.ReactNode }
     [fid, saveInstallation],
   );
 
+  /**
+   * Attaches this browser to an order address after the fact.
+   *
+   * The footer opt-in has no address to give, so its row carries `email: null`,
+   * and an order-status push (which goes to `notifyEmail`) can never match it.
+   * Opening the tracker for a real order supplies the address, so an
+   * already-enabled browser is linked the first time it sees one. Silent on
+   * purpose: nothing was clicked here, so nothing is announced.
+   */
+  const linkEmail = useCallback(
+    async (email?: string) => {
+      const address = (email ?? "").trim().toLowerCase();
+      if (!address.includes("@")) return;
+      const installationId = fid ?? storedFid();
+      if (!installationId || status !== "on") return;
+      const key = `${installationId}:${address}`;
+      if (linkedEmail.current === key) return;
+      linkedEmail.current = key;
+      try {
+        await saveInstallation(installationId, address);
+      } catch {
+        // Leave the ref unset so a later mount (or a resumed session) retries.
+        linkedEmail.current = null;
+      }
+    },
+    [fid, status, saveInstallation],
+  );
+
   const value = useMemo<PushContextValue>(
     () => ({
       status,
@@ -352,8 +384,9 @@ export default function PushProvider({ children }: { children: React.ReactNode }
       disable,
       sendTest,
       saveTopics,
+      linkEmail,
     }),
-    [status, fid, busy, error, notice, topics, configured, enable, disable, sendTest, saveTopics],
+    [status, fid, busy, error, notice, topics, configured, enable, disable, sendTest, saveTopics, linkEmail],
   );
 
   return (

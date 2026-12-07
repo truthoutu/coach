@@ -36,6 +36,34 @@ stacking a second one) and keeps the click destination under our control. When a
 tab is focused the message arrives through `onMessage` instead, and the app shows
 an in-page toast rather than an OS notification.
 
+## Who receives what
+
+Every send resolves to a set of FIDs on the server (`src/lib/push/messaging.ts`)
+before FCM is involved, so "who gets it" is decided by the rows in
+`PushInstallation`, not by FCM topics.
+
+| Event | Code path | Recipients |
+|---|---|---|
+| Order status changes (`CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED`) | `src/app/api/orders/[number]/status/route.ts` → `notifyEmail(order.email)` | Enabled rows whose `email` equals the order address (`TRANSACTIONAL`, high urgency) |
+| Staff replies to an order message | `src/lib/checkout/messages.ts` → `notifyEmail(order.email)` | Same as above; customer-sent messages never notify |
+| "Send a test to this device" | `/api/push/test` → `notifyFid` | The browser that asked, and only that one (3 per 5 min) |
+| Admin → Notifications → compose | `/api/admin/push` → `broadcast` / `notifyEmail` / `notifyFids` | All enabled rows, one topic, one address, or hand-picked FIDs |
+
+**The address is the identity.** There are no customer accounts, so an
+order-specific push can only reach a browser whose row carries that order's
+email:
+
+- Opting in from the **order tracker** passes the address, so status changes and
+  replies arrive there.
+- Opting in from the **footer** has no address to pass — that browser receives
+  announcements only, until it opens an order tracker, which links it
+  (`PushProvider.linkEmail`, one `POST /api/push/installations` per
+  address/installation pair, no prompt).
+- The tracker's address survives a reload via the saved active order, so a
+  returning visitor still links correctly. A visitor who opens
+  `/checkout?order=…` in a fresh browser with no saved checkout has no address
+  to offer and is not linked to anything.
+
 ## Environment variables
 
 Public (inlined into the browser bundle — these are identifiers, not secrets):
@@ -68,6 +96,13 @@ If the public values are missing, the opt-in control renders nothing (rather
 than offering a button that cannot work). If the private values are missing,
 `/admin` → Notifications shows a banner and every send returns
 `skipped: "firebase-not-configured"`.
+
+> Locally, `NEXT_PUBLIC_FIREBASE_VAPID_KEY` is the easy one to leave blank — and
+> a blank value hides the opt-in entirely, which reads as "push is broken"
+> rather than "one variable is empty". The key is public (it ships in the
+> production bundle), so copying the production value into `.env.local` is the
+> fastest way to exercise the browser half on localhost. Sending still needs the
+> service account, which is server-only and deliberately not in the repo.
 
 ### Checking what the server actually has
 
@@ -155,6 +190,8 @@ also works if that is how this database is managed.
 | 13 | Turn notifications off, then send | Row shows `off`; send reports `0` accepted or skips |
 | 14 | Block notifications in site settings, then reload | Footer shows the "Notifications are blocked" instructions |
 | 15 | `curl -X POST https://<site>/api/admin/push -d '{}'` with no credentials | `401` from the proxy; nothing is sent |
+| 16 | Enable from the **footer**, then open an order's tracker | "Notifications are on"; the row gains the order's email (admin table shows it) |
+| 17 | As staff, reply to the customer's message on that order | "Reply from COACH" arrives on the customer's device and opens the tracker |
 
 Test on desktop Chrome and Firefox, and on Android Chrome. **iOS/iPadOS
 requires the site to be added to the Home Screen** (Safari only exposes web push

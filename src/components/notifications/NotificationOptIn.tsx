@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Bell, BellOff, Loader2, Send, ShieldAlert } from "lucide-react";
 import { usePush } from "./PushProvider";
 
@@ -34,6 +34,15 @@ export default function NotificationOptIn({
 }: NotificationOptInProps) {
   const push = usePush();
   const [expanded, setExpanded] = useState(false);
+  const linkEmail = push?.linkEmail;
+
+  // The tracker knows the address on the order; a browser enabled earlier from
+  // the footer has none, and an order-status push is matched on that address.
+  // Linking here is what makes "order updates" true for those browsers.
+  useEffect(() => {
+    if (variant !== "panel" || !linkEmail) return;
+    void linkEmail(email);
+  }, [variant, email, linkEmail]);
 
   // Outside the provider, or a browser/store that cannot push: render nothing
   // rather than a control that cannot work.
