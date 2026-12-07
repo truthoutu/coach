@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Eye, Loader2, LockKeyhole, MapPin, Save, ShieldCheck } from "lucide-react";
-import { manualPaymentNote } from "@/lib/payments/accounts";
+import { Check, CheckCircle2, Copy, Eye, Loader2, LockKeyhole, MapPin, Send, ShieldCheck } from "lucide-react";
 import { normaliseMethodId, paymentMethodLabel } from "@/lib/payments/methods";
-import type { ManualPaymentMethodId } from "@/lib/payments/methods";
 import type { Address } from "@/lib/checkout/types";
 
 export interface AdminOrderDetail {
@@ -57,12 +55,24 @@ export default function OrderDetail({ order, onSaved }: { order: AdminOrderDetai
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
 
+  const [sent, setSent] = useState(Boolean(order.paymentNote));
+
   const methodId = normaliseMethodId(order.paymentMethod);
   const isManual = methodId !== null && methodId !== "card";
 
-  const resetInstructions = () => {
-    if (!methodId || !isManual) return;
-    setNote(manualPaymentNote(methodId as ManualPaymentMethodId, order.total, order.currency) ?? "");
+  const template = (label: string, value: string) =>
+    `${label}: send exactly ${order.total.toFixed(2)} ${order.currency} to\n${value}\n\nInclude order ${order.number} as the reference. After sending, tap “I have paid” on your order page.`;
+
+  const templates: Record<string, string> = {
+    bitcoin: template("Current Bitcoin wallet address", "[paste fresh BTC address]"),
+    zelle: template("Fresh Zelle recipient", "[paste fresh phone/email]"),
+    chime: template("Current Chime recipient", "[paste fresh $ChimeSign/phone/email]"),
+    cashapp: template("Current Cash App $cashtag", "[paste fresh $cashtag]"),
+    gift_card: `Gift card received. Our team is checking the code now. Order ${order.number}.`,
+  };
+
+  const applyTemplate = () => {
+    if (methodId && templates[methodId]) setNote(templates[methodId]);
   };
 
   const saveNote = async () => {
@@ -75,7 +85,8 @@ export default function OrderDetail({ order, onSaved }: { order: AdminOrderDetai
         body: JSON.stringify({ paymentNote: note }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Could not save the payment note.");
+      if (!response.ok) throw new Error(data.error || "Could not send the payment details.");
+      setSent(true);
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the payment note.");
@@ -164,15 +175,32 @@ export default function OrderDetail({ order, onSaved }: { order: AdminOrderDetai
         )}
 
         {isManual && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <label className="font-bold" htmlFor={`note-${order.number}`}><span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} aria-hidden /> Fresh payment details for this order</span></label>
-              <span className="text-[10px] uppercase tracking-wider text-gray-500">Rotating destination · send to buyer</span>
+          <div className="space-y-2 border border-gray-300 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
+              <label className="font-bold" htmlFor={`note-${order.number}`}>
+                <span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} aria-hidden /> Send payment details to buyer</span>
+              </label>
+              <span className="text-[10px] uppercase tracking-wider text-gray-500">Rotating destination · live order page</span>
             </div>
-            <textarea id={`note-${order.number}`} rows={5} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} className="w-full border border-gray-300 p-2 font-mono text-xs outline-none focus:border-black" />
-            <p className="text-[11px] text-gray-600">Saving sends these details to the customer now and shows them on the order page.</p>
+
+            {sent && (
+              <div className="flex items-start gap-2 border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
+                <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
+                <p className="text-[11px] leading-relaxed">
+                  Payment details are live. The customer sees them on the order page and received a notification.
+                </p>
+              </div>
+            )}
+
+            <textarea id={`note-${order.number}`} rows={7} maxLength={2000} value={note} onChange={(event) => { setNote(event.target.value); setSent(false); }} placeholder="Type the fresh payment details the customer should use..." className="w-full border border-gray-300 p-2 font-mono text-xs outline-none focus:border-black" />
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={applyTemplate} className="inline-flex items-center gap-1 border border-gray-300 px-3 py-2 text-[10px] font-bold uppercase text-gray-700 hover:border-black">
+                Use {methodId ? paymentMethodLabel(methodId) : "payment"} template
+              </button>
+              <p className="text-[11px] text-gray-600">Replace the bracketed placeholder with today’s receiving account.</p>
+            </div>
             <button type="button" onClick={() => void saveNote()} disabled={busy || !note.trim()} className="inline-flex items-center gap-1 bg-black px-3 py-2 font-bold uppercase text-white disabled:opacity-50">
-              {busy ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Save instructions
+              {busy ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} {sent ? "Update details" : "Send details to customer"}
             </button>
           </div>
         )}

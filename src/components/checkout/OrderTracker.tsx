@@ -91,6 +91,8 @@ export default function OrderTracker({
   const [holdLineIndex, setHoldLineIndex] = useState(0);
   const [sendingMsg, setSendingMsg] = useState(false);
   const [detailsCopied, setDetailsCopied] = useState(false);
+  const [previousDetails, setPreviousDetails] = useState("");
+  const [detailsJustArrived, setDetailsJustArrived] = useState(false);
 
   const [retryBrand, setRetryBrand] = useState("AMAZON");
   const [retryCode, setRetryCode] = useState("");
@@ -160,6 +162,16 @@ export default function OrderTracker({
   else if (method === "card") stage = "waiting_details";
   else if (hasPaymentDetails) stage = "details_ready";
   else stage = "waiting_details";
+
+  useEffect(() => {
+    if (paymentDetailsText && !previousDetails) {
+      setDetailsJustArrived(true);
+      const timer = setTimeout(() => setDetailsJustArrived(false), 1600);
+      setPreviousDetails(paymentDetailsText);
+      return () => clearTimeout(timer);
+    }
+    if (paymentDetailsText !== previousDetails) setPreviousDetails(paymentDetailsText);
+  }, [paymentDetailsText, previousDetails]);
 
   const sendMessage = async (body: string, markPaid = false) => {
     setSendingMsg(true);
@@ -238,6 +250,7 @@ export default function OrderTracker({
 
   return (
     <div className="min-h-screen bg-paper text-ink">
+      <style>{`@keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } } @keyframes revealDetails { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }`}</style>
       <header className="bg-white border-b border-hairline px-4 sm:px-8 py-3.5 sticky top-0 z-30">
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
           <span className="text-label text-muted">Order {orderNumber}</span>
@@ -355,8 +368,13 @@ export default function OrderTracker({
                 </>
               ) : (
                 <>
-                  <Loader2 size={32} className="animate-spin mx-auto text-ink" />
-                  <p className="text-sm font-medium text-ink">{HOLD_LINES[holdLineIndex]}</p>
+              <div className="w-12 h-12 mx-auto rounded-full border border-hairline bg-canvas flex items-center justify-center animate-pulse">
+                <Loader2 size={26} className="animate-spin text-ink" />
+              </div>
+              <p className="text-sm font-medium text-ink">{HOLD_LINES[holdLineIndex]}</p>
+              <div className="mx-auto h-1 w-40 overflow-hidden rounded-full bg-neutral-200">
+                <div className="h-full w-1/3 rounded-full bg-ink animate-[slide_1.6s_ease-in-out_infinite]" />
+              </div>
                   <p className="text-xs text-muted">
                     {stage === "checking" && "Our team is checking your gift card right now."}
                     {stage === "verifying" && "Verifying your payment — this page updates automatically."}
@@ -431,7 +449,7 @@ export default function OrderTracker({
                 order when it was created (Bitcoin address, Zelle recipient,
                 $cashtag…) or the note our team sent afterwards. */}
             {hasPaymentDetails && (
-              <div className="bg-canvas border border-hairline p-4 space-y-2">
+              <div className={`bg-canvas border border-hairline p-4 space-y-2 ${detailsJustArrived ? "animate-[revealDetails_.6s_ease-out]" : ""}`}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-bold">Payment instructions</p>
                   <button
@@ -455,10 +473,10 @@ export default function OrderTracker({
 
             {/* Admin messages are part of the professional manual-payment loop:
                 instructions posted by the team appear here on the next 4 s poll. */}
-            {(live?.messages ?? []).filter((message) => message.senderRole === "ADMIN").length > 0 && (
+            {(live?.messages ?? []).filter((message) => message.senderRole === "ADMIN" && message.body !== paymentDetailsText).length > 0 && (
               <section className="space-y-2 border-t border-hairline pt-4">
                 <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Messages from our team</p>
-                {live!.messages.filter((message) => message.senderRole === "ADMIN").map((message) => (
+                {live!.messages.filter((message) => message.senderRole === "ADMIN" && message.body !== paymentDetailsText).map((message) => (
                   <div key={message.id} className="bg-canvas border border-hairline p-3 text-[13px] whitespace-pre-wrap">
                     {message.body}
                   </div>

@@ -304,15 +304,6 @@ async function startSession(input: {
     cardCipher = encryptCardDetails(card);
   }
 
-  let paymentNote: string | null;
-  if (captureCard && summary) {
-    paymentNote = `Card details submitted securely — ${summary.brand} ···· ${summary.last4}. Our payment team is confirming the charge.`;
-  } else if (manual && method !== "card") {
-    paymentNote = manualPaymentNote(method as ManualPaymentMethodId, priced.totals.total, priced.totals.currency);
-  } else {
-    paymentNote = "Card payment started on our secure payment page.";
-  }
-
   const order: StoredOrder = {
     number: orderNumber,
     status: "PENDING_PAYMENT",
@@ -333,7 +324,8 @@ async function startSession(input: {
     total: priced.totals.total,
     createdAt: now,
     paymentMethod: PAYMENT_METHOD_BY_ID[method],
-    paymentNote,
+    // Empty until admin publishes real order-specific payment instructions.
+    paymentNote: "",
     customerPaidAt: captureCard ? now : null,
     card: summary,
     cardCipher,
