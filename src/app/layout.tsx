@@ -21,6 +21,9 @@ export const metadata: Metadata = {
   },
   description:
     "COACH is an independent online boutique for hand-picked luxury bags, shoes, and accessories. Complimentary express shipping and 30-day returns on every order.",
+  verification: {
+    google: "ur3s7kTvfJ3IpjoQ7y1BbtC4ycStdbnMxcRMot1YVAc",
+  },
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
@@ -62,4 +65,3 @@ export default function RootLayout({
     </html>
   );
 }
-
