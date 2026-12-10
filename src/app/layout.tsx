@@ -6,7 +6,7 @@ import SecurityGuard from "@/components/layout/SecurityGuard";
 import PushProvider from "@/components/notifications/PushProvider";
 
 const SITE_NAME = "COACH";
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.coachbagoutlets.com";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
 const SITE_IMAGE = `${SITE_URL}/og-image.png`;
 
 export const viewport: Viewport = {
