@@ -20,7 +20,7 @@ export async function getProductByKey(key: string): Promise<DemoProductRow | nul
   if (!hasDatabase()) return demoProductById(key) ?? demoProductBySlug(key);
   try {
     return (await prisma.product.findFirst({
-      where: { status: "ACTIVE", OR: [{ id: key }, { slug: key }] },
+      where: { status: { in: ["ACTIVE", "LIVE"] }, OR: [{ id: key }, { slug: key }] },
     })) as unknown as DemoProductRow | null;
   } catch {
     return null;
