@@ -17,13 +17,11 @@ function safeImageUrl(value: unknown): string | null {
 }
 
 async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), IMAGE_TIMEOUT_MS);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timeout);
-  }
+  // AbortSignal.timeout remains attached while the response body is consumed.
+  return fetch(url, {
+    ...init,
+    signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+  });
 }
 
 function uniqueSafeImages(images: string[]): string[] {
