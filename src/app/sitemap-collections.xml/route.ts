@@ -1,17 +1,11 @@
-import type { MetadataRoute } from "next";
-import { prisma, hasDatabase } from "@/lib/prisma";
 import {
   SITEMAP_BASE,
-  SITEMAP_LIVE_STATUS,
   XML_HEADERS,
   buildUrlset,
   type SitemapEntry,
 } from "@/lib/sitemap";
 
-/**
- * /sitemap-collections.xml — the storefront's own category routes plus every
- * programmatic COLLECTION / PRICE_BAND page the PSEO bot published.
- */
+/** /sitemap-collections.xml — verified public storefront routes only. */
 export const revalidate = 1800;
 
 const STATIC_PATHS: { path: string; changefreq: SitemapEntry["changefreq"]; priority: number }[] = [
@@ -44,25 +38,7 @@ export async function GET() {
     priority: entry.priority,
   }));
 
-  if (hasDatabase()) {
-    const pages = await prisma.landingPage
-      .findMany({
-        where: { status: "LIVE", type: { in: ["COLLECTION", "PRICE_BAND"] } },
-        select: { slug: true, updatedAt: true },
-        orderBy: { updatedAt: "desc" },
-        take: 45000,
-      })
-      .catch(() => [] as { slug: string; updatedAt: Date }[]);
-
-    for (const page of pages) {
-      entries.push({
-        loc: `${SITEMAP_BASE}/c/${page.slug}`,
-        lastmod: page.updatedAt,
-        changefreq: "weekly",
-        priority: 0.6,
-      });
-    }
-  }
-
+  // Programmatic COLLECTION / PRICE_BAND rows are not exposed by a matching
+  // public /c/[slug] route yet, so they must not be advertised to crawlers.
   return new Response(buildUrlset(entries), { headers: XML_HEADERS });
 }
