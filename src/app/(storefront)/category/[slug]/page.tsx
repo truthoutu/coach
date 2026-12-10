@@ -89,7 +89,7 @@ function formatTitle(slug: string): string {
  * Unknown slugs match nothing rather than dumping the whole catalog.
  */
 function buildWhere(slug: string): Record<string, unknown> {
-  const where: Record<string, unknown> = { status: "ACTIVE" };
+  const where: Record<string, unknown> = { status: { in: ["ACTIVE", "LIVE"] } };
 
   if (slug === "women" || slug.startsWith("women-")) {
     where.gender = { in: ["Women", "Unisex"] };
