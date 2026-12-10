@@ -25,7 +25,8 @@ export async function GET() {
 
     for (const product of products) {
       entries.push({
-        loc: `${SITEMAP_BASE}/bag/${product.slug}`,
+        // Product pages resolve at /product/[id], including slug lookups.
+        loc: `${SITEMAP_BASE}/product/${encodeURIComponent(product.slug)}`,
         lastmod: product.updatedAt,
         changefreq: "weekly",
         priority: 0.8,
