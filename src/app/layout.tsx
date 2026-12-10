@@ -7,7 +7,6 @@ import PushProvider from "@/components/notifications/PushProvider";
 
 const SITE_NAME = "COACH";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
-const SITE_IMAGE = `${SITE_URL}/og-image.png`;
 
 export const viewport: Viewport = {
   themeColor: "#ffffff",
@@ -30,14 +29,12 @@ export const metadata: Metadata = {
     title: `${SITE_NAME} — Luxury Bags, Shoes & Accessories`,
     description:
       "Hand-picked luxury bags, shoes, and accessories from an independent boutique.",
-    images: [{ url: SITE_IMAGE, width: 1200, height: 630, alt: `${SITE_NAME} homepage` }],
   },
   twitter: {
     card: "summary_large_image",
     title: `${SITE_NAME} — Luxury Bags, Shoes & Accessories`,
     description:
       "Hand-picked luxury bags, shoes, and accessories from an independent boutique.",
-    images: [SITE_IMAGE],
   },
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
