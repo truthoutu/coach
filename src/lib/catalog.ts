@@ -76,7 +76,7 @@ export async function getRelatedProducts(
 
     const extra = (await prisma.product.findMany({
       where: {
-        status: "ACTIVE",
+        status: { in: ["ACTIVE", "LIVE"] },
         id: { notIn: [excludeId, ...related.map((item) => item.id)] },
       },
       orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
