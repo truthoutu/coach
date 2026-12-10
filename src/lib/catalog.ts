@@ -67,7 +67,7 @@ export async function getRelatedProducts(
   if (!hasDatabase()) return demoRelatedProducts(category, excludeId);
   try {
     const related = (await prisma.product.findMany({
-      where: { status: "ACTIVE", category, id: { not: excludeId } },
+      where: { status: { in: ["ACTIVE", "LIVE"] }, category, id: { not: excludeId } },
       orderBy: [{ isNew: "desc" }, { createdAt: "desc" }],
       take: limit,
     })) as unknown as DemoProductRow[];
