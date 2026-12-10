@@ -17,16 +17,16 @@ export async function GET() {
     const products = await prisma.product
       .findMany({
         where: { status: { in: [...SITEMAP_LIVE_STATUS] } },
-        select: { slug: true, updatedAt: true },
+        select: { id: true, updatedAt: true },
         orderBy: { updatedAt: "desc" },
         take: 45000,
       })
-      .catch(() => [] as { slug: string; updatedAt: Date }[]);
+      .catch(() => [] as { id: string; updatedAt: Date }[]);
 
     for (const product of products) {
       entries.push({
-        // Product pages resolve at /product/[id], including slug lookups.
-        loc: `${SITEMAP_BASE}/product/${encodeURIComponent(product.slug)}`,
+        // Match the canonical URL emitted by product page metadata.
+        loc: `${SITEMAP_BASE}/product/${encodeURIComponent(product.id)}`,
         lastmod: product.updatedAt,
         changefreq: "weekly",
         priority: 0.8,
