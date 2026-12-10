@@ -8,7 +8,7 @@
  * fetch only the part that changed — which is the entire point of Bot 2.
  */
 
-export const SITEMAP_BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.worldcoach.online";
+export const SITEMAP_BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.coachbagoutlets.com";
 
 /** "ACTIVE" is canonical; "LIVE" is the alias the workers write. */
 export const SITEMAP_LIVE_STATUS = ["ACTIVE", "LIVE"] as const;
