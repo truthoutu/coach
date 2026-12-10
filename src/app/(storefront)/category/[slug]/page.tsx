@@ -127,7 +127,7 @@ function buildWhere(slug: string): Record<string, unknown> {
 
   // Denim and other unmapped slugs intentionally return nothing.
   if (slug === "denim") {
-    return { status: "ACTIVE", name: { contains: "denim", mode: "insensitive" } };
+    return { status: { in: ["ACTIVE", "LIVE"] }, name: { contains: "denim", mode: "insensitive" } };
   }
 
   return where;
