@@ -3,7 +3,6 @@ import { hasDatabase, prisma } from "@/lib/prisma";
 import { getOrder, updateMemoryOrder, appendMemoryMessage } from "@/lib/checkout/store";
 import { appendOrderMessage, hasOrderMessages } from "@/lib/checkout/messages";
 import { notifyEmail } from "@/lib/push/messaging";
-import { notifyCustomer } from "@/lib/customer-notifications";
 import { adminPassword, isAdminBasicAuth } from "@/lib/adminAuth";
 /**
  * Node.js runtime: this route reads the order from Prisma and calls
@@ -134,11 +133,15 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       }
 
       if (status === "CONFIRMED") {
+        // The order thread is the durable record; the push is the notification.
+        // `pushStatusChange` below already delivers "Payment confirmed" for this
+        // exact transition, so this call is thread-only. It used to also push,
+        // with a fresh timestamp tag — which meant the customer's phone buzzed
+        // twice, with two different bodies, for one confirmation.
         const confirmBody = `Order ${order.number} is confirmed. Thank you — your payment has been verified and your order is being prepared. You can follow every update here.`;
         if (hasDatabase() && await hasOrderMessages()) {
           await appendOrderMessage(prisma, order.id, "ADMIN", confirmBody);
         }
-        await notifyCustomer(order.email, order.number, "Payment confirmed", confirmBody);
       }
 
       await pushStatusChange(order, status);

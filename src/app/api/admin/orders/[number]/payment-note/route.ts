@@ -46,7 +46,11 @@ export async function PATCH(
     });
 
     if (await hasOrderMessages()) await appendOrderMessage(prisma, order.id, "ADMIN", messageBody);
-    await notifyCustomer(order.email, number, "Payment details for your order", messageBody);
+    // A stable tag per order: re-saving the note replaces the previous
+    // notification instead of stacking another one on the customer's phone.
+    await notifyCustomer(order.email, number, "Payment details for your order", messageBody, {
+      tag: `order:${number}:PAYMENT_NOTE`,
+    });
 
     return NextResponse.json({ success: true, paymentNote: updated.paymentNote }, { headers });
   } catch (error) {
