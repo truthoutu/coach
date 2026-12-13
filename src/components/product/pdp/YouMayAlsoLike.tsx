@@ -3,6 +3,7 @@ import Link from "next/link";
 
 export interface RecommendedProduct {
   id: string;
+  slug?: string;
   name: string;
   priceLabel: string;
   image: string;
@@ -56,7 +57,7 @@ export default function YouMayAlsoLike({
             key={product.id}
             className="w-[62vw] max-w-[260px] shrink-0 snap-start sm:w-[37vw] lg:w-[22.4%]"
           >
-            <Link href={`/product/${product.id}`} className="group block">
+            <Link href={product.slug ? `/bag/${product.slug}` : `/product/${product.id}`} className="group block">
               <div className="relative aspect-[3/4] w-full overflow-hidden">
                   <CatalogPhoto
                     src={product.image}

@@ -228,7 +228,7 @@ async function messaging(): Promise<AdminMessaging> {
 /** Absolute link for `webpush.fcmOptions`; a relative path is rejected by FCM. */
 function absoluteUrl(path: string | undefined): string | undefined {
   if (!path) return undefined;
-  const base = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://www.worldcoach.online";
+  const base = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://coachbagoutlets.com";
   try {
     return new URL(path, base).href;
   } catch {

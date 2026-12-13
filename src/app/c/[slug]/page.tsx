@@ -14,7 +14,7 @@ import { prisma, hasDatabase } from "@/lib/prisma";
  */
 export const revalidate = 3600;
 
-const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.worldcoach.online";
+const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
 
 interface Block {
   kind: string;

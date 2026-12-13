@@ -9,6 +9,7 @@ import { NAV_ITEMS, SEARCH_QUICK_LINKS } from "@/lib/nav";
 
 interface Product {
   id: string;
+  slug?: string;
   name: string;
   price: number;
   priceLabel: string;
@@ -167,7 +168,7 @@ function SearchResults({
         <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-10">
           {results.map((product) => (
             <li key={product.id}>
-              <Link href={`/product/${product.id}`} onClick={onClose} className="group block">
+              <Link href={product.slug ? `/bag/${product.slug}` : `/product/${product.id}`} onClick={onClose} className="group block">
                 <div className="relative aspect-[3/4] w-full overflow-hidden bg-canvas">
                   {product.image && (
                     <Image

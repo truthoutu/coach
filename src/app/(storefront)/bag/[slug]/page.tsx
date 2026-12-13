@@ -27,7 +27,7 @@ import type { DemoProductRow } from "@/lib/demo-catalog";
  */
 export const dynamic = "force-dynamic";
 
-const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.worldcoach.online";
+const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
 
 interface BagPageProps {
   params: Promise<{ slug: string }>;
@@ -103,6 +103,7 @@ export default async function BagPage({ params }: BagPageProps) {
   const related: DemoProductRow[] = await getRelatedProducts(product.category, product.id);
   const relatedProducts = related.map((item) => ({
     id: item.id,
+    slug: item.slug,
     name: item.name,
     price: item.price.toNumber(),
     priceLabel: formatPrice(item.price.toNumber(), item.currency),
@@ -241,7 +242,10 @@ export default async function BagPage({ params }: BagPageProps) {
         <h2 className="text-[11px] uppercase tracking-[0.18em] text-muted">Keep looking</h2>
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {relatedProducts.slice(0, 6).map((item) => (
-            <Link key={item.id} href={`/bag/${item.id}`} className="group">
+            // `item.slug`, not `item.id`: linking the cuid sent crawlers to a
+            // URL that 308s straight back here, wasting the crawl and the
+            // internal link's equity.
+            <Link key={item.id} href={`/bag/${item.slug}`} className="group">
               <div className="aspect-square overflow-hidden bg-neutral-100">
                 {item.image ? (
                   // eslint-disable-next-line @next/next/no-img-element

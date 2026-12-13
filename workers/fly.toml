@@ -24,8 +24,8 @@ primary_region = "iad"  # Change to region closest to your Neon database
 # Environment variables (non-sensitive)
 [env]
   NODE_ENV = "production"
-  PUBLIC_BASE_URL = "https://www.worldcoach.online"
-  APP_BASE_URL = "https://www.worldcoach.online"
+  PUBLIC_BASE_URL = "https://coachbagoutlets.com"
+  APP_BASE_URL = "https://coachbagoutlets.com"
   CLOUDINARY_CLOUD_NAME = "ol5yhqvr"
   CLOUDINARY_FOLDER = "coach/catalog"
   COACH_BASE = "https://www.coach.com"
@@ -35,7 +35,7 @@ primary_region = "iad"  # Change to region closest to your Neon database
   HEADLESS = "1"
   LLM_BASE_URL = "https://api.venice.ai/api/v1"
   LLM_MODEL = "llama-3.3-70b"
-  MAIL_FROM = "orders@worldcoach.online"
+  MAIL_FROM = "orders@coachbagoutlets.com"
   MAX_NEW_PER_DAY = "150"
   BOT_KILL_SWITCH = "0"
   GOOGLE_INDEXING_ENABLED = "0"

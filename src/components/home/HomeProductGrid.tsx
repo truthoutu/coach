@@ -6,6 +6,7 @@ import Image from "next/image";
 
 interface GridProduct {
   id: string;
+  slug?: string;
   name: string;
   image: string;
 }
@@ -55,7 +56,7 @@ export default function HomeProductGrid() {
         {products.length > 0
           ? products.map((product, index) => (
               <li key={product.id} className="image-tile">
-                <Link href={`/product/${product.id}`} className="group block h-full">
+                <Link href={product.slug ? `/bag/${product.slug}` : `/product/${product.id}`} className="group block h-full">
                   <span className="relative block aspect-[3/4] w-full overflow-hidden">
                     <Image
                       src={product.image}

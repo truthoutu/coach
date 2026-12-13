@@ -11,6 +11,13 @@ import { WishlistToggle } from "@/components/layout/WishlistButton";
 
 export interface ProductCardData {
   id: string;
+  /**
+   * Canonical URL key. `/product/<id>` 308s to `/bag/<slug>`, so linking the
+   * id means every card click takes a redirect hop and hands the crawler a URL
+   * that immediately bounces. Optional only because a few callers still build
+   * cards from a cart line that never stored the slug.
+   */
+  slug?: string;
   name: string;
   price: number;
   priceLabel: string;
@@ -43,6 +50,7 @@ interface ProductCardProps extends ProductCardData {
  */
 export default function ProductCard({
   id,
+  slug,
   name,
   price,
   priceLabel,
@@ -65,6 +73,9 @@ export default function ProductCard({
   const [position, setPosition] = useState(0);
 
   const unavailable = soldOut;
+
+  // Prefer the slug: it is the canonical URL and carries the search term.
+  const href = slug ? `/bag/${slug}` : `/product/${id}`;
 
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -95,7 +106,7 @@ export default function ProductCard({
             setPosition(Math.round(node.scrollLeft / node.clientWidth));
           }}>
           {(slides.length ? slides : [""]).map((src, index) => (
-            <Link href={`/product/${id}`} key={src} aria-label={name} tabIndex={index === position ? 0 : -1}
+            <Link href={href} key={src} aria-label={name} tabIndex={index === position ? 0 : -1}
               className="relative block aspect-[3/4] w-full shrink-0 snap-start bg-shop">
               <CatalogPhoto src={src} alternatives={slides} alt={name} sizes="(max-width: 767px) 50vw, 25vw" priority={priority && index === 0} />
             </Link>
@@ -155,14 +166,14 @@ export default function ProductCard({
       </div>
 
       <div className="card-caption px-1 pt-2 text-center text-sm leading-snug">
-        <h3><Link title={name} href={`/product/${id}`}>{name}</Link></h3>
+        <h3><Link title={name} href={href}>{name}</Link></h3>
         {colors.length > 0 && <ul className="mt-2 flex justify-center gap-1" aria-label="Available colors">
           {colors.map((color) => <li key={color.name} title={color.name} className="relative grid h-7 min-w-7 place-items-center overflow-hidden border border-hairline">
             {color.image ? <CatalogPhoto src={color.image} alt={color.name} sizes="28px" /> : color.name}
           </li>)}
         </ul>}
         <p className="mt-1">{priceLabel} {compareAtPriceLabel && <del className="text-muted">{compareAtPriceLabel}</del>}</p>
-        {collectionCard && <Link className="card-detail-link" href={`/product/${id}`} aria-label={`View details for ${name}`}>View details</Link>}
+        {collectionCard && <Link className="card-detail-link" href={href} aria-label={`View details for ${name}`}>View details</Link>}
       </div>
       <WishlistToggle productId={id} productName={name} className="absolute right-2 top-2 z-10" />
     </div>

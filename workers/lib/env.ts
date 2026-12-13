@@ -8,8 +8,8 @@ function required(name: string): string {
 
 export const env = {
   db: required("DATABASE_URL"),
-  appBase: process.env.APP_BASE_URL ?? "https://www.worldcoach.online",
-  publicBase: process.env.PUBLIC_BASE_URL ?? "https://www.worldcoach.online",
+  appBase: process.env.APP_BASE_URL ?? "https://coachbagoutlets.com",
+  publicBase: process.env.PUBLIC_BASE_URL ?? "https://coachbagoutlets.com",
   agentKey: required("AGENT_API_KEY"),
 
   cloudName: process.env.CLOUDINARY_CLOUD_NAME ?? "",
@@ -48,7 +48,7 @@ export const env = {
   targetCountry: process.env.GOOGLE_TARGET_COUNTRY ?? "US",
 
   resendKey: process.env.RESEND_API_KEY ?? "",
-  mailFrom: process.env.MAIL_FROM ?? "orders@worldcoach.online",
+  mailFrom: process.env.MAIL_FROM ?? "orders@coachbagoutlets.com",
 
   maxNewPerDay: Number(process.env.MAX_NEW_PER_DAY ?? 300),
   /** `writer` fetches one PDP at a time (40–90 s each through Jina), so a run

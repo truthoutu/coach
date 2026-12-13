@@ -17,7 +17,7 @@ export const revalidate = 1800;
 
 export const dynamic = "force-dynamic";
 
-const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.worldcoach.online";
+const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
 const LIVE_STATUS = ["ACTIVE", "LIVE"];
 
 function esc(value: string): string {
