@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { imageDeliveryUrl } from "@/lib/image-delivery";
 
 interface GridProduct {
   id: string;
@@ -59,7 +60,7 @@ export default function HomeProductGrid() {
                 <Link href={product.slug ? `/bag/${product.slug}` : `/product/${product.id}`} className="group block h-full">
                   <span className="relative block aspect-[3/4] w-full overflow-hidden">
                     <Image
-                      src={product.image}
+                      src={imageDeliveryUrl(product.image, { width: 720 })}
                       alt={product.name}
                       fill
                       priority={index < 2}

@@ -18,6 +18,7 @@
     "closer": "tsx bots/closer.ts",
     "warden": "tsx bots/warden.ts",
     "amplifier": "tsx bots/amplifier.ts",
+    "mirror": "tsx bots/mirror.ts",
     "prisma:generate": "prisma generate"
   },
   "prisma": {

@@ -11,6 +11,7 @@ import { runMerchant } from "./bots/merchant.js";
 import { runCloser } from "./bots/closer.js";
 import { runWarden } from "./bots/warden.js";
 import { runAmplifier } from "./bots/amplifier.js";
+import { runMirror } from "./bots/mirror.js";
 
 /**
  * The scheduler. This is why the workers live on a VPS: Vercel Hobby gives you
@@ -67,6 +68,14 @@ cron.schedule("0 */4 * * *", guard("warden", runWarden));
 // Hourly: request reviews from DELIVERED+7 orders, generate Pinterest pins
 // ══════════════════════════════════════════════════════════════════════════════
 cron.schedule("15 * * * *", guard("amplifier", runAmplifier));
+
+// ══════════════════════════════════════════════════════════════════════════════
+// BOT 9 — MIRROR (image custody)
+// Hourly at :25, off the quarter-hour so it never competes with amplifier.
+// Moves hot-linked product photos onto our own Cloudinary account so a change
+// at Coach's CDN cannot blank the storefront.
+// ══════════════════════════════════════════════════════════════════════════════
+cron.schedule("25 * * * *", guard("mirror", runMirror));
 
 console.log("coach workers up — 8 crons armed");
 

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { imageDeliveryUrl } from "@/lib/image-delivery";
 import Link from "next/link";
 
 interface ShowcaseTile {
@@ -81,7 +82,7 @@ export default function HomeProductShowcase() {
             <Link href={tile.href} className="group block h-full">
               <span className="relative block aspect-[3/4] w-full overflow-hidden">
                 <Image
-                  src={tile.src}
+                  src={imageDeliveryUrl(tile.src, { width: 1200 })}
                   alt={tile.alt}
                   fill
                   priority={index < 2}

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { imageDeliveryUrl } from "@/lib/image-delivery";
 import { hexForColourName } from "@/lib/colour-names";
 import type { Colourway } from "@/lib/product-variants";
 
@@ -47,7 +48,7 @@ export default function ProductVariants({
               }`}
             >
               {thumb ? (
-                <Image src={thumb} alt="" fill sizes="64px" className="object-contain" />
+                <Image src={imageDeliveryUrl(thumb, { width: 64 })} alt="" fill sizes="64px" className="object-contain" />
               ) : (
                 <span
                   aria-hidden="true"

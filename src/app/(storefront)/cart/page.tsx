@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { imageDeliveryUrl } from "@/lib/image-delivery";
 import { useCart } from "@/context/CartContext";
 import { formatPrice } from "@/lib/money";
 import CartCapture from "@/components/cart/CartCapture";
@@ -78,7 +79,7 @@ export default function CartPage() {
                     >
                       {item.image && (
                         <Image
-                          src={item.image}
+                          src={imageDeliveryUrl(item.image, { width: 224 })}
                           alt={item.name}
                           fill
                           sizes="112px"

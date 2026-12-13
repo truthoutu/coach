@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { imageDeliveryUrl } from "@/lib/image-delivery";
 import Link from "next/link";
 import { Check, ChevronLeft, Star } from "lucide-react";
 import type { AddPhase } from "./PurchaseControls";
@@ -74,7 +75,7 @@ export default function StickyProductHeader({
 
         {image && (
           <span className="relative h-[42px] w-[34px] shrink-0 overflow-hidden bg-shop">
-            <Image src={image} alt="" fill sizes="34px" className="object-cover" />
+            <Image src={imageDeliveryUrl(image, { width: 96 })} alt="" fill sizes="34px" className="object-cover" />
           </span>
         )}
 

@@ -89,6 +89,19 @@ export const env = {
   pinterestAccessToken: process.env.PINTEREST_ACCESS_TOKEN ?? "",
   ampMaxPinsPerDay: Number(process.env.AMP_MAX_PINS_PER_DAY ?? 10),
   ampReviewRequestDays: Number(process.env.AMP_REVIEW_REQUEST_DAYS ?? 7),
+
+  // ══════════════════════════════════════════════════════════════════════════════
+  // BOT 9 — MIRROR (image custody)
+  // ══════════════════════════════════════════════════════════════════════════════
+  /* How many products to migrate per run. Deliberately small: each product
+   * costs one Cloudinary upload per image, and the free tier is finite. At 40
+   * an hour this closes a 900-product backlog in about a day, which is fast
+   * enough to matter and slow enough not to trip a rate limit. */
+  mirrorMaxPerRun: Number(process.env.MIRROR_MAX_PER_RUN ?? 40),
+  /* Pause between products. Cloudinary throttles bursts, and a throttled
+   * upload fails, which the bot treats as "skip this product" rather than
+   * half-migrating it. */
+  mirrorDelayMs: Number(process.env.MIRROR_DELAY_MS ?? 1200),
   pinterestBoardIds: {
     tabby: process.env.PINTEREST_BOARD_TABBY ?? "",
     rogue: process.env.PINTEREST_BOARD_ROGUE ?? "",

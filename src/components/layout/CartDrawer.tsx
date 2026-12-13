@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { imageDeliveryUrl } from "@/lib/image-delivery";
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Plus, X } from "lucide-react";
 import { useCart, type CartItem } from "@/context/CartContext";
@@ -156,7 +157,7 @@ function CartLine({
         className="relative h-[96px] w-[72px] shrink-0 overflow-hidden bg-canvas"
       >
         {item.image && (
-          <Image src={item.image} alt={item.name} fill sizes="72px" className="object-cover" />
+          <Image src={imageDeliveryUrl(item.image, { width: 144 })} alt={item.name} fill sizes="72px" className="object-cover" />
         )}
       </Link>
 

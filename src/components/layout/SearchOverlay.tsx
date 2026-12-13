@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { imageDeliveryUrl } from "@/lib/image-delivery";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, X } from "lucide-react";
 import { NAV_ITEMS, SEARCH_QUICK_LINKS } from "@/lib/nav";
@@ -172,7 +173,7 @@ function SearchResults({
                 <div className="relative aspect-[3/4] w-full overflow-hidden bg-canvas">
                   {product.image && (
                     <Image
-                      src={product.image}
+                      src={imageDeliveryUrl(product.image, { width: 400 })}
                       alt={product.name}
                       fill
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"

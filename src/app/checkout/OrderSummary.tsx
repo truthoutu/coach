@@ -1,5 +1,6 @@
 import React from "react";
 import Image from "next/image";
+import { imageDeliveryUrl } from "@/lib/image-delivery";
 import { formatPrice } from "@/lib/money";
 
 export default function OrderSummary({
@@ -19,7 +20,7 @@ export default function OrderSummary({
           <div key={line.id} className="flex items-start gap-4">
             {line.image && (
               <Image
-                src={line.image}
+                src={imageDeliveryUrl(line.image, { width: 160 })}
                 alt={line.name}
                 className="h-20 w-16 flex-shrink-0 bg-canvas object-cover"
               />
