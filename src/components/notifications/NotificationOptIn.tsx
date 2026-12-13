@@ -48,7 +48,7 @@ export default function NotificationOptIn({
   // rather than a control that cannot work.
   if (!push || !push.available) return null;
 
-  const { status, busy, error, notice, topics, allTopics, enable, disable, sendTest, saveTopics } = push;
+  const { status, busy, error, notice, topics, enable, disable, sendTest, saveTopics } = push;
 
   if (status === "blocked") {
     return (
@@ -146,11 +146,7 @@ export default function NotificationOptIn({
           {expanded ? (
             <div className="mt-4 space-y-4">
               <p className="text-[12px] leading-relaxed text-muted">
-                {allTopics
-                  ? "You are receiving all announcements. Tick a box to narrow it to just that."
-                  : topics.length > 0
-                    ? "You are receiving only the announcements ticked below."
-                    : "You are receiving no announcements. Tick a box to start."}
+                Leave everything unchecked to receive all notifications.
               </p>
               <ul className="space-y-2">
                 {TOPIC_OPTIONS.map((topic) => {

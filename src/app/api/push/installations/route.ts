@@ -25,17 +25,6 @@ export const dynamic = "force-dynamic";
 const FID_PATTERN = /^[A-Za-z0-9_:.-]{8,2048}$/;
 const KNOWN_TOPICS = new Set(["orders", "drops", "editorial", "admin-orders"]);
 
-/**
- * Topics a browser may subscribe itself to.
- *
- * `admin-orders` is accepted here so an operator device can be enrolled, but it
- * is never granted by default — see `broadcast()`. Keeping it in this set is
- * what makes the topic reachable at all; before, it existed only in the send
- * path, so no device could ever legitimately subscribe and the only rows that
- * matched were the accidental ones.
- */
-const SELF_SERVICE_TOPICS = KNOWN_TOPICS;
-
 /** 20 registrations per minute per address: generous for a human, not a loop. */
 const LIMIT = 20;
 const WINDOW_MS = 60_000;
@@ -46,7 +35,6 @@ interface RegistrationBody {
   locale?: unknown;
   timezone?: unknown;
   topics?: unknown;
-  allTopics?: unknown;
   userAgent?: unknown;
 }
 
@@ -125,11 +113,6 @@ export async function POST(request: Request) {
       select: { id: true },
     });
 
-    // An explicit `topics` array is a choice, and a choice is always narrow:
-    // sending `[]` means "I unchecked everything", which must not fall back to
-    // the receive-all default. Omitting the field means "no opinion yet".
-    const allTopics = topics === null;
-
     const record = await prisma.pushInstallation.upsert({
       where: { fid },
       create: {
@@ -140,7 +123,6 @@ export async function POST(request: Request) {
         locale,
         timezone,
         topics: topics ?? [],
-        allTopics,
         enabled: true,
       },
       update: {
@@ -156,20 +138,12 @@ export async function POST(request: Request) {
         ...(locale ? { locale } : {}),
         ...(timezone ? { timezone } : {}),
         ...(topics ? { topics } : {}),
-        ...(topics ? { allTopics } : {}),
       },
-      select: { id: true, enabled: true, topics: true, allTopics: true },
+      select: { id: true, enabled: true, topics: true },
     });
 
     return NextResponse.json(
-      {
-        ok: true,
-        id: record.id,
-        created: !existing,
-        enabled: record.enabled,
-        topics: record.topics,
-        allTopics: record.allTopics,
-      },
+      { ok: true, id: record.id, created: !existing, enabled: record.enabled, topics: record.topics },
       { status: existing ? 200 : 201 },
     );
   } catch (error) {
@@ -193,13 +167,12 @@ export async function GET(request: Request) {
   try {
     const record = await prisma.pushInstallation.findUnique({
       where: { fid },
-      select: { enabled: true, topics: true, allTopics: true, createdAt: true, lastSeenAt: true },
+      select: { enabled: true, topics: true, createdAt: true, lastSeenAt: true },
     });
     return NextResponse.json({
       registered: Boolean(record),
       enabled: record?.enabled ?? false,
       topics: record?.topics ?? [],
-      allTopics: record?.allTopics ?? true,
       createdAt: record?.createdAt ?? null,
       lastSeenAt: record?.lastSeenAt ?? null,
     });

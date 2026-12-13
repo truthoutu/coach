@@ -2,9 +2,6 @@ import "server-only";
 
 import type { Prisma } from "@prisma/client";
 import { hasDatabase, prisma } from "@/lib/prisma";
-import { KNOWN_ANNOUNCEMENT_TOPICS, isPrivilegedTopic, receivesBroadcast } from "@/lib/push/topics";
-
-export { isPrivilegedTopic };
 
 /**
  * Server half of web push — the one place that talks to the Firebase Admin SDK.
@@ -446,19 +443,6 @@ export async function notifyEmail(email: string, payload: PushPayload): Promise<
  * Topic selection is a column on `PushInstallation` rather than an FCM topic
  * subscription: FCM topics are managed with registration tokens, and this app
  * registers by FID. Filtering here keeps one source of truth.
- *
- * Two rules, both load-bearing:
- *
- *   - A visitor who has never touched preferences (`allTopics`) receives every
- *     ordinary announcement — but never a privileged one. Admin alerts have no
- *     default audience; a device that has not explicitly asked for them is not
- *     an admin device.
- *   - A visitor who has chosen topics receives exactly those. An empty
- *     `topics` array with `allTopics = false` means "none", not "all", so
- *     unchecking the last box narrows rather than widens.
- *
- * The decision itself lives in `topics.ts` so it can be tested without a
- * database; this function only turns it into a query.
  */
 export async function broadcast(
   payload: PushPayload,
@@ -469,20 +453,11 @@ export async function broadcast(
   }
 
   const topic = options.topic?.trim().toLowerCase();
-  const privileged = topic ? isPrivilegedTopic(topic) : false;
-
   const rows = await prisma.pushInstallation.findMany({
     where: {
       enabled: true,
-      ...(topic
-        ? {
-            OR: [
-              { topics: { has: topic } },
-              // The receive-all default only ever widens to ordinary topics.
-              ...(privileged ? [] : [{ allTopics: true }]),
-            ],
-          }
-        : {}),
+      // An empty `topics` array is the default opt-in: "send me everything".
+      ...(topic ? { OR: [{ topics: { has: topic } }, { topics: { isEmpty: true } }] } : {}),
     },
     select: { fid: true },
   });
@@ -516,19 +491,12 @@ export async function audienceSummary(): Promise<PushAudienceSummary | null> {
       select: { email: true },
       distinct: ["email"],
     }),
-    prisma.pushInstallation.findMany({
-      where: { enabled: true },
-      select: { topics: true, allTopics: true },
-    }),
+    prisma.pushInstallation.findMany({ where: { enabled: true }, select: { topics: true } }),
   ]);
 
-  // Counts reflect who a send would actually reach, using the same rules as
-  // `broadcast()`: explicit subscribers plus — for ordinary topics only — the
-  // rows that never chose anything. A privileged topic has no default audience,
-  // so its number is honest about how few admin devices exist.
   const topics: Record<string, number> = {};
-  for (const topic of KNOWN_ANNOUNCEMENT_TOPICS) {
-    topics[topic] = topicRows.filter((row) => receivesBroadcast(row, topic)).length;
+  for (const row of topicRows) {
+    for (const topic of row.topics) topics[topic] = (topics[topic] ?? 0) + 1;
   }
 
   return { reachable, disabled, addresses: withEmail.length, topics };

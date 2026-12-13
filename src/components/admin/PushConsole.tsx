@@ -35,7 +35,6 @@ interface InstallationRow {
   platform: string | null;
   locale: string | null;
   topics: string[];
-  allTopics: boolean;
   enabled: boolean;
   lastError: string | null;
   failureCount: number;
@@ -608,11 +607,7 @@ export default function PushConsole() {
                     <td className="px-4 py-3 text-gray-600">{row.platform ?? "unknown"}</td>
                     <td className="px-4 py-3 text-gray-600">{row.email ?? "—"}</td>
                     <td className="px-4 py-3 text-gray-600">
-                      {row.topics.length > 0
-                        ? row.topics.join(", ")
-                        : row.allTopics
-                          ? "all announcements"
-                          : "none"}
+                      {row.topics.length > 0 ? row.topics.join(", ") : "all"}
                     </td>
                     <td className="px-4 py-3">
                       <span

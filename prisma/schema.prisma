@@ -553,14 +553,9 @@ model PushInstallation {
   platform      String?
   locale        String?
   timezone      String?
-  /// Announcement topics the visitor explicitly narrowed to: "orders", "drops",
-  /// "editorial". `allTopics` is what makes the empty array mean something —
-  /// without it, "no preferences" and "unchecked everything" were the same row,
-  /// so unchecking the last box silently widened the subscription to everything.
+  /// Announcement topics the visitor opted into: "orders", "drops", "editorial".
+  /// An empty array means "every announcement", matching the opt-in default.
   topics        String[]  @default([])
-  /// True until the visitor makes a choice: receives every non-admin
-  /// announcement. Deliberately never grants `admin-*` topics.
-  allTopics     Boolean   @default(true)
   enabled       Boolean   @default(true)
   /// Bumped on every `register` call; a stale row is one nobody has seen in a
   /// long time, which is the signal that a send should not be trusted blindly.
