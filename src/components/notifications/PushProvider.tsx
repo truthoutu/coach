@@ -51,6 +51,11 @@ export interface PushContextValue {
   error: string;
   notice: string;
   topics: string[];
+  /**
+   * True when the visitor has never narrowed anything and receives every
+   * ordinary announcement. Distinct from `topics: []`, which now means "none".
+   */
+  allTopics: boolean;
   /** False when the store has no Firebase config or the browser cannot push. */
   available: boolean;
   enable: (email?: string) => Promise<void>;
@@ -71,6 +76,7 @@ interface InstallationResponse {
   ok?: boolean;
   enabled?: boolean;
   topics?: string[];
+  allTopics?: boolean;
   registered?: boolean;
   error?: string;
 }
@@ -82,6 +88,7 @@ export default function PushProvider({ children }: { children: React.ReactNode }
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [topics, setTopics] = useState<string[]>([]);
+  const [allTopics, setAllTopics] = useState(true);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const timers = useRef<number[]>([]);
@@ -129,6 +136,7 @@ export default function PushProvider({ children }: { children: React.ReactNode }
       rememberFid(installationId);
       setFid(installationId);
       if (data.topics) setTopics(data.topics);
+      if (typeof data.allTopics === "boolean") setAllTopics(data.allTopics);
       return data;
     },
     [],
@@ -178,6 +186,7 @@ export default function PushProvider({ children }: { children: React.ReactNode }
           if (cancelled) return;
           if (data.registered && data.enabled) {
             setTopics(data.topics ?? []);
+            if (typeof data.allTopics === "boolean") setAllTopics(data.allTopics);
           } else if (data.registered) {
             // The server retired this row (opted out, or FCM said it was gone).
             setStatus("off");
@@ -331,8 +340,12 @@ export default function PushProvider({ children }: { children: React.ReactNode }
       setBusy(true);
       setError("");
       try {
+        // Always an explicit array — including `[]`. That is the whole point:
+        // an empty list now means "I chose nothing", not "I never chose".
         await saveInstallation(installationId, undefined, next);
         setTopics(next);
+        // Choosing anything — even nothing — ends the "no preference" state.
+        setAllTopics(false);
         setNotice("Notification preferences saved.");
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not save preferences.");
@@ -379,6 +392,7 @@ export default function PushProvider({ children }: { children: React.ReactNode }
       error,
       notice,
       topics,
+      allTopics,
       available: configured && (status === "on" || status === "off" || status === "blocked"),
       enable,
       disable,
@@ -386,7 +400,7 @@ export default function PushProvider({ children }: { children: React.ReactNode }
       saveTopics,
       linkEmail,
     }),
-    [status, fid, busy, error, notice, topics, configured, enable, disable, sendTest, saveTopics, linkEmail],
+    [status, fid, busy, error, notice, topics, allTopics, configured, enable, disable, sendTest, saveTopics, linkEmail],
   );
 
   return (

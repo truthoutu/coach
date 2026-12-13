@@ -100,6 +100,7 @@ export async function GET(request: Request) {
           platform: true,
           locale: true,
           topics: true,
+          allTopics: true,
           enabled: true,
           lastError: true,
           failureCount: true,
