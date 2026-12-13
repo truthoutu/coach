@@ -3,7 +3,8 @@
 // and `WORKERS_DATABASE_URL` was silently ignored — the one variable whose whole
 // purpose is to be picked up here. `dotenv` never overwrites a real env var.
 import "dotenv/config";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Prisma } from "@prisma/client";
+import type { QueryOptionsCbArgs } from "@prisma/client/runtime/library";
 
 /**
  * Neon suspends the compute when it is idle, and the *first* connection after a
@@ -143,7 +144,7 @@ const base = new PrismaClient({
   datasourceUrl,
 });
 
-base.$on("error", (event) => {
+base.$on("error", (event: Prisma.LogEvent) => {
   // The retry layer already reports a cold start in a line that says what it is;
   // the raw Prisma copy of it reads like a dead database. Anything else is a
   // real query error and keeps the `prisma:error` prefix.
@@ -158,7 +159,7 @@ base.$on("error", (event) => {
  */
 export const db = base.$extends({
   query: {
-    async $allOperations({ args, query }) {
+    async $allOperations({ args, query }: QueryOptionsCbArgs) {
       for (let attempt = 0; ; attempt += 1) {
         try {
           return await query(args);

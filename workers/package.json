@@ -24,6 +24,7 @@
     "schema": "../prisma/schema.prisma"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.3",
     "cloudinary": "^2.10.0",
     "decimal.js": "^10.4.3",
     "dotenv": "^16.4.7",
