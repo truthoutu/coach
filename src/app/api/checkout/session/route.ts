@@ -134,7 +134,7 @@ export async function POST(request: Request) {
   // Every call here can create a numbered order and notify staff. The
   // idempotency key stops an accidental double-submit; this stops a script
   // from manufacturing orders (and admin push alerts) in a loop.
-  const limited = publicWriteLimit(request, "checkout", 15, 10 * 60_000);
+  const limited = await publicWriteLimit(request, "checkout", 15, 10 * 60_000);
   if (limited) return limited;
 
   let body: unknown;

@@ -1,12 +1,17 @@
 /**
  * Fixed-window limiter for the push endpoints.
  *
- * There is no Redis in this deployment and nothing else in the app rate-limits,
- * so this is deliberately the smallest thing that stops a script from writing
- * installation rows in a loop. It is per server process: on a multi-instance
- * host each instance keeps its own count, which is a speed bump, not a quota.
- * That is stated here rather than implied, because the endpoints it protects
- * (browser self-registration) are anonymous by design.
+ * There is no Redis in this deployment, so this is deliberately the smallest
+ * thing that stops a script from writing installation rows in a loop. It is per
+ * server process: on a multi-instance host each instance keeps its own count,
+ * which is a speed bump, not a quota. That is stated here rather than implied,
+ * because the endpoints it protects (browser self-registration) are anonymous
+ * by design.
+ *
+ * The public write routes use `lib/public-rate-limit` instead, which keeps the
+ * same counters in Postgres — an in-memory quota does not survive serverless
+ * isolates. This module remains the source of `clientKey` and the primitive
+ * for the no-database fallback.
  */
 
 type Bucket = { count: number; resetAt: number };

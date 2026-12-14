@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * CartLead; the worker walks it through the 1h / 24h / 72h ladder.
  */
 export async function POST(request: Request) {
-  const limited = publicWriteLimit(request, "cart-lead", 10, 10 * 60_000);
+  const limited = await publicWriteLimit(request, "cart-lead", 10, 10 * 60_000);
   if (limited) return limited;
 
   try {

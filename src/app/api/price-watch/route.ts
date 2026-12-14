@@ -30,7 +30,7 @@ async function resolveProduct(input: { productId?: string; slug?: string }) {
 }
 
 export async function POST(request: Request) {
-  const limited = publicWriteLimit(request, "price-watch", 10, 10 * 60_000);
+  const limited = await publicWriteLimit(request, "price-watch", 10, 10 * 60_000);
   if (limited) return limited;
 
   try {

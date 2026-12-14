@@ -34,7 +34,7 @@ const LIMIT = 8;
 const WINDOW_MS = 10 * 60_000;
 
 export async function POST(request: Request) {
-  const limited = publicWriteLimit(request, "review", LIMIT, WINDOW_MS);
+  const limited = await publicWriteLimit(request, "review", LIMIT, WINDOW_MS);
   if (limited) return limited;
 
   try {

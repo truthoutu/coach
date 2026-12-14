@@ -5,7 +5,7 @@ import { prisma, hasDatabase } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const limited = publicWriteLimit(request, "feedback", 5, 10 * 60_000);
+  const limited = await publicWriteLimit(request, "feedback", 5, 10 * 60_000);
   if (limited) return limited;
 
   if (!hasDatabase()) {

@@ -599,3 +599,23 @@ model PushNotification {
 
   @@index([createdAt])
 }
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ANONYMOUS WRITE THROTTLES
+// ══════════════════════════════════════════════════════════════════════════════
+
+/// Fixed-window counters shared by every serverless instance.
+///
+/// The in-memory limiter in `lib/push/rate-limit` cannot hold a quota on
+/// Vercel: each isolate has its own Map, so a script gets a fresh allowance
+/// with every request that lands on a different instance. This table is the
+/// shared version for public routes that write to the database.
+model RequestThrottle {
+  /// `<route>:<client address>` — namespaced so routes cannot consume
+  /// each other's allowance.
+  key     String   @id
+  count   Int      @default(1)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
