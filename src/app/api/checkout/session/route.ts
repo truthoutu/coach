@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { normaliseDiscountCode } from "@/lib/checkout/discounts";
 import { generateOrderNumber } from "@/lib/checkout/order-number";
+import { grantOrderAccess } from "@/lib/checkout/order-access";
 import {
   CheckoutError,
   parseBagLines,
@@ -100,6 +101,10 @@ function attemptResponse(attempt: CheckoutAttempt) {
     },
     { headers: NO_STORE },
   );
+  // Only the browser that completed this checkout receives proof of the order.
+  // The confirmation page and the customer message thread both need it; an
+  // order number on its own is a guessable reference, not a credential.
+  grantOrderAccess(response, attempt.orderNumber);
   return response;
 }
 
