@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { publicWriteLimit } from "@/lib/public-rate-limit";
 import { prisma, hasDatabase } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const limited = publicWriteLimit(request, "feedback", 5, 10 * 60_000);
+  if (limited) return limited;
+
   if (!hasDatabase()) {
     return NextResponse.json(
       { error: "Feedback is unavailable right now" },

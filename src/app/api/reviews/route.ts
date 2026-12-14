@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma, hasDatabase } from "@/lib/prisma";
+import { publicWriteLimit } from "@/lib/public-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -8,8 +9,16 @@ export const dynamic = "force-dynamic";
  *
  * The product page JSON-LD already reads the `Review` table and refuses to
  * claim a rating from sample content; nothing ever wrote that table, so the
- * aggregateRating key never appeared. This route writes it, which is what
- * lifts CTR on the product and landing pages the other bots generate.
+ * aggregateRating key never appeared. This route writes the source rows, which
+ * is what eventually lifts CTR on the product and landing pages.
+ *
+ * Submissions land PENDING, never APPROVED. Anyone can call this endpoint: an
+ * order number is not required and there is no account system. Auto-publishing
+ * would let a script invent five-star reviews straight into the JSON-LD that
+ * Google reads — the exact behaviour structured-data guidelines punish, and a
+ * reputation problem that survives the spam being deleted. Moderation happens
+ * in the existing admin console (/api/admin/reviews), which flips a row to
+ * APPROVED and sets publishedAt.
  */
 
 const LIVE_STATUS = ["ACTIVE", "LIVE"] as const;
@@ -17,7 +26,17 @@ const LIVE_STATUS = ["ACTIVE", "LIVE"] as const;
 /** Only approved reviews are public — this is what the JSON-LD may count. */
 const PUBLIC_STATUS = "APPROVED";
 
+/** Newly submitted reviews wait for a human, like the bot-opened ones do. */
+const SUBMITTED_STATUS = "PENDING";
+
+/** Eight per ten minutes per address: a person cannot hit this by browsing. */
+const LIMIT = 8;
+const WINDOW_MS = 10 * 60_000;
+
 export async function POST(request: Request) {
+  const limited = publicWriteLimit(request, "review", LIMIT, WINDOW_MS);
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const productId = body?.productId ? String(body.productId) : "";
@@ -49,28 +68,20 @@ export async function POST(request: Request) {
         author,
         rating,
         body: text,
-        // Submitted on the product page, so it starts life approved; an admin
-        // can still reject it from /api/admin/reviews later.
-        status: PUBLIC_STATUS,
-        publishedAt: new Date(),
+        // Starts life PENDING. The admin console approves it before it can
+        // appear on the page or in aggregateRating.
+        status: SUBMITTED_STATUS,
+        publishedAt: null,
       },
-    });
-
-    const summary = await prisma.review.aggregate({
-      where: { productId: product.id, status: PUBLIC_STATUS },
-      _avg: { rating: true },
-      _count: { _all: true },
     });
 
     return NextResponse.json(
       {
         id: review.id,
-        summary: {
-          average: Number((summary._avg.rating ?? 0).toFixed(1)),
-          count: summary._count._all,
-        },
+        status: SUBMITTED_STATUS,
+        message: "Thanks — your review is waiting for moderation.",
       },
-      { status: 201 },
+      { status: 202 },
     );
   } catch (error) {
     console.error("review create failed:", error);

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicWriteLimit } from "@/lib/public-rate-limit";
 import { prisma, hasDatabase } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,9 @@ async function resolveProduct(input: { productId?: string; slug?: string }) {
 }
 
 export async function POST(request: Request) {
+  const limited = publicWriteLimit(request, "price-watch", 10, 10 * 60_000);
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const email = String(body?.email ?? "").trim().toLowerCase();

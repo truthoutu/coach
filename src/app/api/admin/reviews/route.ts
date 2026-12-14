@@ -5,10 +5,11 @@ import { adminGuard } from "@/lib/agentAuth";
 /**
  * Review moderation for Amplifier (bot 8).
  *
- * Amplifier opens a `PENDING` row from every delivered order so the customer
- * has something to answer; visitors submit through `/api/reviews`, which lands
- * `APPROVED`. Anything an admin rejects here flips to `REJECTED` and stops
- * counting toward the product's `aggregateRating`.
+ * Both sources land `PENDING`: Amplifier opens a row from every delivered order
+ * so the customer has something to answer, and visitors submit through
+ * `/api/reviews`. Nothing reaches the public page or the `aggregateRating`
+ * JSON-LD until an admin approves it here. Rejecting flips a row to `REJECTED`
+ * and keeps it out of the rating permanently.
  */
 export const dynamic = "force-dynamic";
 

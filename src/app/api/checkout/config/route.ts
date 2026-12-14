@@ -4,6 +4,7 @@ import type { CheckoutConfig, PaymentMethodId } from "@/lib/checkout/types";
 import { DEFAULT_CURRENCY } from "@/lib/money";
 import { availablePaymentMethods, unavailablePaymentMethods, isTestMode, paymentProvider, cardPaymentMode } from "@/lib/payments";
 import { manualPaymentMethods } from "@/lib/payments/accounts";
+import { ORDER_ACCESS_COOKIE } from "@/lib/checkout/order-access";
 
 /**
  * Tells the checkout screen what this deployment can actually do.
@@ -26,7 +27,10 @@ export async function GET(request: NextRequest) {
   );
 
   const config: CheckoutConfig = {
-    hasTrackedOrder: request.cookies.has("checkout_tracking") || true,
+    // Track only a browser that actually has something to track. The old
+    // `|| true` made this always-true, so the flag carried no information.
+    hasTrackedOrder:
+      request.cookies.has("checkout_tracking") || request.cookies.has(ORDER_ACCESS_COOKIE),
     provider: paymentProvider(),
     testMode: isTestMode(),
     methods,

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { normaliseDiscountCode } from "@/lib/checkout/discounts";
 import { generateOrderNumber } from "@/lib/checkout/order-number";
 import { grantOrderAccess } from "@/lib/checkout/order-access";
+import { publicWriteLimit } from "@/lib/public-rate-limit";
 import {
   CheckoutError,
   parseBagLines,
@@ -130,6 +131,12 @@ function readString(value: unknown): string | null {
 }
 
 export async function POST(request: Request) {
+  // Every call here can create a numbered order and notify staff. The
+  // idempotency key stops an accidental double-submit; this stops a script
+  // from manufacturing orders (and admin push alerts) in a loop.
+  const limited = publicWriteLimit(request, "checkout", 15, 10 * 60_000);
+  if (limited) return limited;
+
   let body: unknown;
   try {
     body = await request.json();

@@ -33,7 +33,8 @@ export default function ReviewForm({ productId }: { productId: string }) {
       });
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;
-        summary?: { average: number; count: number };
+        message?: string;
+        status?: string;
       };
 
       if (!response.ok) {
@@ -43,15 +44,15 @@ export default function ReviewForm({ productId }: { productId: string }) {
       }
 
       setState("done");
+      // New reviews wait for moderation before they can appear in the rating.
       setMessage(
-        `Thank you — saved. ${data.summary?.count ?? 1} review${
-          (data.summary?.count ?? 1) === 1 ? "" : "s"
-        } on this bag now.`,
+        data.message ??
+          "Thank you — your review is waiting for moderation before it appears.",
       );
       setAuthor("");
       setBody("");
-      // The product page is force-dynamic, so refresh re-reads the Review table
-      // and the aggregateRating JSON-LD appears without a redeploy.
+      // The product page is force-dynamic; refreshing picks up an approval
+      // that happened while this form was open.
       router.refresh();
     } catch {
       setState("error");
