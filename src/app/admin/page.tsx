@@ -30,6 +30,7 @@ import {
   Eye,
   Image as ImageIcon,
   Bell,
+  LogOut,
 } from "lucide-react";
 
 interface Product {
@@ -659,6 +660,16 @@ export default function AdminPage() {
             >
               <Eye size={14} /> Storefront
             </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch("/api/admin/logout", { method: "POST", cache: "no-store" }).catch(() => undefined);
+                window.location.assign("/admin/login");
+              }}
+              className="flex items-center gap-1.5 border border-gray-300 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-gray-700 transition-colors hover:border-black hover:text-black"
+            >
+              <LogOut size={14} /> Sign out
+            </button>
           </div>
         </header>
 

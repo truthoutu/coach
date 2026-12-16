@@ -14,6 +14,26 @@
 export const ADMIN_PASSWORD_NAMES = ["STORE_ADMIN_PASSWORD", "ADMIN_PASSWORD"] as const;
 
 /**
+ * Optional admin sign-in id. When no email is configured the dashboard uses the
+ * literal `admin` id, which is what the Basic-auth contract has always used.
+ * Accepting both means a host that sets an email does not break older bookmarks.
+ */
+export const ADMIN_EMAIL_NAMES = ["STORE_ADMIN_EMAIL", "ADMIN_EMAIL"] as const;
+
+export function adminEmail(): string | null {
+  for (const name of ADMIN_EMAIL_NAMES) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  return null;
+}
+
+/** The id shown on the sign-in screen. Never a secret. */
+export function adminLoginId(): string {
+  return adminEmail() ?? "admin";
+}
+
+/**
  * The configured admin password, trimmed, or `null` when none is set.
  *
  * Trimming is deliberate: a trailing newline or space surviving a paste into a

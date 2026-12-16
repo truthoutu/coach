@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasDatabase, prisma } from "@/lib/prisma";
-import { isAdminBasicAuth, adminPassword } from "@/lib/adminAuth";
+import { adminPassword } from "@/lib/adminAuth";
+import { isAdminAuthorized } from "@/lib/admin-session";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,7 @@ export async function GET(
   // Admin first: the dashboard reaches this route with Basic auth, and the
   // proxy matcher does not cover it, so the check has to happen here.
   const password = adminPassword();
-  const isAdmin = password !== null && isAdminBasicAuth(request.headers.get("authorization") ?? "", password);
+  const isAdmin = password !== null && isAdminAuthorized(request.headers, password);
 
   const claimedEmail = (request.nextUrl.searchParams.get("email") ?? "").trim().toLowerCase();
 

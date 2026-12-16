@@ -4,13 +4,17 @@ import {
   ADMIN_PASSWORD_NAMES,
   adminCredentialPresence,
   adminPassword,
-  isAdminBasicAuth,
 } from "./lib/adminAuth";
+import { isAdminAuthorized } from "./lib/admin-session";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  // The sign-in screen and its API must be reachable before a session exists.
+  if (path === "/admin/login" || path === "/api/admin/login" || path === "/api/admin/logout") {
+    return NextResponse.next();
+  }
   const read = request.method === "GET" || request.method === "HEAD";
   if (read && (path === "/api/products" || path === "/api/campaigns")) return NextResponse.next();
   if (path === "/api/orders" && request.method === "POST") return NextResponse.next();
@@ -42,9 +46,14 @@ export function proxy(request: NextRequest) {
     );
   }
 
-  if (!isAdminBasicAuth(request.headers.get("authorization") ?? "", password)) {
+  if (!isAdminAuthorized(request.headers, password)) {
+    // Redirect browsers to the real sign-in page. API callers get a plain 401
+    // instead of a Basic challenge, which is what triggered the confusing
+    // browser dialog in the first place.
+    if (read && !path.startsWith("/api/")) {
+      return NextResponse.redirect(new URL("/admin/login", request.url));
+    }
     return new NextResponse("Administrator sign-in required.", { status: 401, headers: {
-      "WWW-Authenticate": 'Basic realm="Store administration", charset="UTF-8"',
       "Cache-Control": "no-store",
     } });
   }

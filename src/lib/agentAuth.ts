@@ -6,7 +6,8 @@
  * the guard has to exist before the first bot is pointed at it.
  */
 
-import { adminPassword, isAdminBasicAuth } from "./adminAuth";
+import { adminPassword } from "./adminAuth";
+import { isAdminAuthorized } from "./admin-session";
 
 /** Constant-time-ish compare; avoids `===` early-exit timing on the key. */
 function safeEqual(a: string, b: string): boolean {
@@ -58,7 +59,7 @@ export function isAdmin(request: Request): boolean {
   // name — so the page gate and the route re-check cannot disagree.
   const password = adminPassword();
   if (!password) return false;
-  return isAdminBasicAuth(request.headers.get("authorization") ?? "", password);
+  return isAdminAuthorized(request.headers, password);
 }
 
 /**
