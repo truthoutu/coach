@@ -1,4 +1,5 @@
 import { prisma, hasDatabase } from "@/lib/prisma";
+import { canonicalSiteUrl } from "@/lib/site-url";
 
 /**
  * /llms.txt — how the store shows up inside ChatGPT, Perplexity and Claude
@@ -6,7 +7,7 @@ import { prisma, hasDatabase } from "@/lib/prisma";
  */
 export const revalidate = 3600;
 
-const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
+const BASE = canonicalSiteUrl();
 const LIVE_STATUS = ["ACTIVE", "LIVE"];
 
 export async function GET() {

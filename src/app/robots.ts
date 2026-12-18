@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 
-const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
+import { canonicalSiteUrl } from "@/lib/site-url";
+
+const BASE = canonicalSiteUrl();
 
 /**
  * Two audiences:

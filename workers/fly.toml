@@ -24,8 +24,8 @@ primary_region = "iad"  # Change to region closest to your Neon database
 # Environment variables (non-sensitive)
 [env]
   NODE_ENV = "production"
-  PUBLIC_BASE_URL = "https://coachbagoutlets.com"
-  APP_BASE_URL = "https://coachbagoutlets.com"
+  PUBLIC_BASE_URL = "https://www.coachbagoutlets.com"
+  APP_BASE_URL = "https://www.coachbagoutlets.com"
   CLOUDINARY_CLOUD_NAME = "ol5yhqvr"
   CLOUDINARY_FOLDER = "coach/catalog"
   COACH_BASE = "https://www.coach.com"

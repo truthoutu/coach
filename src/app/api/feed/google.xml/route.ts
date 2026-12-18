@@ -1,4 +1,5 @@
 import { prisma, hasDatabase } from "@/lib/prisma";
+import { canonicalSiteUrl } from "@/lib/site-url";
 
 /**
  * Google Merchant Center RSS 2.0 feed.
@@ -17,7 +18,7 @@ export const revalidate = 1800;
 
 export const dynamic = "force-dynamic";
 
-const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
+const BASE = canonicalSiteUrl();
 const LIVE_STATUS = ["ACTIVE", "LIVE"];
 
 function esc(value: string): string {

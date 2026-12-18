@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { canonicalSiteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductDetailClient from "@/components/product/ProductDetailClient";
@@ -27,7 +28,7 @@ import type { DemoProductRow } from "@/lib/demo-catalog";
  */
 export const dynamic = "force-dynamic";
 
-const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
+const BASE = canonicalSiteUrl();
 
 interface BagPageProps {
   params: Promise<{ slug: string }>;

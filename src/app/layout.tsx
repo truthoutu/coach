@@ -4,9 +4,10 @@ import { CartProvider } from "@/context/CartContext";
 import FloatingChat from "@/components/layout/FloatingChat";
 import SecurityGuard from "@/components/layout/SecurityGuard";
 import PushProvider from "@/components/notifications/PushProvider";
+import { canonicalSiteUrl } from "@/lib/site-url";
 
 const SITE_NAME = "COACH";
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
+const SITE_URL = canonicalSiteUrl();
 
 export const viewport: Viewport = {
   themeColor: "#ffffff",

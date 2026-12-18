@@ -58,8 +58,8 @@ const SOCIAL_ICONS: { label: string; href: string; path: string }[] = [
  * Minimal, centred storefront footer with newsletter signup, social links,
  * legal navigation, and locale/legal details.
  *
- * The boutique's support channels (email + iMessage) are kept as icons in
- * the social row so customers can still reach us.
+ * The boutique's email support address is kept as an icon in the social row
+ * so customers can still reach us.
  */
 export default function Footer() {
   return (
@@ -97,8 +97,8 @@ export default function Footer() {
           ))}
           <li>
             <a
-              href="mailto:wcoach24@gmail.com"
-              aria-label="Email us at wcoach24@gmail.com"
+              href="mailto:coach@coachbagoutlets.com"
+              aria-label="Email us at coach@coachbagoutlets.com"
               className="block text-ink transition-opacity hover:opacity-60"
             >
               <svg
@@ -111,24 +111,6 @@ export default function Footer() {
               >
                 <rect x="2.5" y="4.5" width="19" height="15" rx="1" />
                 <path d="m3 6 9 7 9-7" />
-              </svg>
-            </a>
-          </li>
-          <li>
-            <a
-              href="sms:wcoach24@gmail.com"
-              aria-label="Message us on iMessage"
-              className="block text-ink transition-opacity hover:opacity-60"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className="h-[21px] w-[21px]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                aria-hidden="true"
-              >
-                <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.6 9.6 0 0 1-3.3-.6L3 21l1.7-4.3A8 8 0 0 1 3.6 11.5C3.6 6.8 7.5 3 12.3 3S21 6.8 21 11.5z" />
               </svg>
             </a>
           </li>

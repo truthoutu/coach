@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@prisma/client";
 import { hasDatabase, prisma } from "@/lib/prisma";
+import { canonicalSiteUrl } from "@/lib/site-url";
 import { KNOWN_ANNOUNCEMENT_TOPICS, isPrivilegedTopic, receivesBroadcast } from "@/lib/push/topics";
 
 export { isPrivilegedTopic };
@@ -231,7 +232,7 @@ async function messaging(): Promise<AdminMessaging> {
 /** Absolute link for `webpush.fcmOptions`; a relative path is rejected by FCM. */
 function absoluteUrl(path: string | undefined): string | undefined {
   if (!path) return undefined;
-  const base = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://coachbagoutlets.com";
+  const base = canonicalSiteUrl();
   try {
     return new URL(path, base).href;
   } catch {

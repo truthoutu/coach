@@ -43,8 +43,8 @@ on:
 env:
   DATABASE_URL: ${{ secrets.DATABASE_URL }}
   AGENT_API_KEY: ${{ secrets.AGENT_API_KEY }}
-  PUBLIC_BASE_URL: https://coachbagoutlets.com
-  APP_BASE_URL: https://coachbagoutlets.com
+  PUBLIC_BASE_URL: https://www.coachbagoutlets.com
+  APP_BASE_URL: https://www.coachbagoutlets.com
   CLOUDINARY_CLOUD_NAME: ol5yhqvr
   CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
   CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}

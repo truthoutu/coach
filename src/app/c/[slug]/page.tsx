@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { canonicalSiteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma, hasDatabase } from "@/lib/prisma";
@@ -14,7 +15,7 @@ import { prisma, hasDatabase } from "@/lib/prisma";
  */
 export const revalidate = 3600;
 
-const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://coachbagoutlets.com";
+const BASE = canonicalSiteUrl();
 
 interface Block {
   kind: string;

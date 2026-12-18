@@ -8,8 +8,8 @@ function required(name: string): string {
 
 export const env = {
   db: required("DATABASE_URL"),
-  appBase: process.env.APP_BASE_URL ?? "https://coachbagoutlets.com",
-  publicBase: process.env.PUBLIC_BASE_URL ?? "https://coachbagoutlets.com",
+  appBase: process.env.APP_BASE_URL ?? "https://www.coachbagoutlets.com",
+  publicBase: process.env.PUBLIC_BASE_URL ?? "https://www.coachbagoutlets.com",
   agentKey: required("AGENT_API_KEY"),
 
   cloudName: process.env.CLOUDINARY_CLOUD_NAME ?? "",
