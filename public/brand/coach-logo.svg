@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" width="900" height="260" role="img" aria-label="COACH — World Coach">
+  <g>
+    <rect x="8" y="18" width="224" height="224" rx="46" fill="#0B0B0B"/>
+    <rect x="34" y="44" width="172" height="172" rx="30" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="3"/>
+    <text x="118" y="134" text-anchor="middle" dominant-baseline="central" fill="#FFFFFF"
+          font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="132" letter-spacing="-6">C</text>
+    <path fill="#FFFFFF" d="M178 84 l8 16 16 8 -16 8 -8 16 -8 -16 -16 -8 16 -8 z"/>
+  </g>
+  <g fill="#0B0B0B" font-family="Georgia, 'Times New Roman', serif">
+    <text x="268" y="128" font-size="104" font-weight="700" letter-spacing="-2">COACH</text>
+    <text x="272" y="182" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="600"
+          letter-spacing="9" fill="#6B6B6B">WORLD COACH</text>
+  </g>
+</svg>

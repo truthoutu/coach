@@ -66,6 +66,14 @@ export default function Footer() {
     <footer className="mt-auto bg-white">
       {/* Newsletter + consent */}
       <div className="mx-auto w-full max-w-[670px] px-5 pb-12 pt-16 sm:pb-14 sm:pt-20 lg:pb-16 lg:pt-24">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/coach-logo.svg"
+          alt="COACH — World Coach"
+          className="mx-auto mb-10 h-auto w-48 sm:w-56"
+          width={900}
+          height={260}
+        />
         <h2 className="sr-only">Join our mailing list</h2>
         <NewsletterForm idPrefix="footer" source="footer" />
 
