@@ -87,18 +87,23 @@ export async function runIndexer() {
 
     // Delta window: anything touched in the last 90 minutes. The cron runs
     // hourly, so this overlaps just enough to survive a missed tick.
-    const since = new Date(Date.now() - 90 * 60 * 1000);
+    // INDEXER_FULL=1 submits the whole live catalogue once (initial setup or
+    // recovery after a long outage); normal scheduled runs stay incremental.
+    const full = process.env.INDEXER_FULL === "1";
+    const since = full
+      ? new Date(0)
+      : new Date(Date.now() - 90 * 60 * 1000);
 
     const [products, pages] = await Promise.all([
       db.product.findMany({
         where: { status: { in: [...LIVE_STATUS] }, updatedAt: { gte: since } },
         select: { slug: true },
-        take: 400,
+        take: full ? 10_000 : 400,
       }),
       db.landingPage.findMany({
         where: { status: "LIVE", updatedAt: { gte: since } },
         select: { slug: true, type: true },
-        take: 400,
+        take: full ? 10_000 : 400,
       }),
     ]);
 

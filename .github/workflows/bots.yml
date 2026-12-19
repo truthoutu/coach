@@ -39,6 +39,11 @@ on:
           - closer
           - mirror
           - all
+      full:
+        description: 'Indexer: submit the whole live catalogue instead of recent changes'
+        required: false
+        type: boolean
+        default: false
 
 env:
   DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -183,6 +188,8 @@ jobs:
       
       - name: Run Indexer Bot
         working-directory: workers
+        env:
+          INDEXER_FULL: ${{ github.event.inputs.full == 'true' && '1' || '0' }}
         run: npm run indexer
       
       - name: Upload logs on failure
