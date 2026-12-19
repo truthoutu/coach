@@ -34,7 +34,7 @@ async function pingIndexNow(urls: string[], log: Log) {
       body: JSON.stringify({
         host,
         key: env.indexNowKey,
-        keyLocation: `${env.publicBase}/api/indexnow/key`,
+        keyLocation: `${env.publicBase}/${env.indexNowKey}.txt`,
         urlList: urls.slice(0, 10_000),
       }),
     });
