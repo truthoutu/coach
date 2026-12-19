@@ -164,6 +164,16 @@ function buildJobs(rows: Row[]): Job[] {
       intro: `Every ${color} Coach bag in stock right now, with real photographs and exact measurements on each listing.`,
       keyword: `coach ${color} bag`,
       productIds: list.slice(0, 12).map((row) => row.id),
+      textBlocks: [
+        {
+          heading: `What is in this ${color} edit`,
+          text: `These ${list.length} pieces are the ${color} Coach bags we can ship today. Each listing shows the live price and the exact colourway, so you can tell two similar shades apart before you order. Stock changes as pieces sell, and this page is refreshed from the catalogue rather than written by hand.`,
+        },
+        {
+          heading: `Price range`,
+          text: `The least expensive piece here is ${money(cheapest(list).price)} and the most expensive is ${money(dearest(list).price)}. Every order ships tracked and insured, and returns stay open for 30 days from delivery.`,
+        },
+      ],
     });
   }
 
@@ -182,6 +192,16 @@ function buildJobs(rows: Row[]): Job[] {
         intro: `The full Coach ${collection} line as it stands today, newest first. Prices and stock update as the catalogue syncs.`,
         keyword: `coach ${collection.toLowerCase()} bag`,
         productIds: list.slice(0, 12).map((row) => row.id),
+        textBlocks: [
+          {
+            heading: `About the ${collection} line`,
+            text: `The ${collection} is one of the styles people search for most. We currently hold ${list.length} of them, starting at ${money(cheapest(list).price)}. The photographs on each listing are the actual pieces in stock, not catalogue artwork, so what you see is what ships.`,
+          },
+          {
+            heading: `Buying with confidence`,
+            text: `Every piece is checked before it leaves us, packed with its original dust bag where one was supplied, and sent tracked and insured. If it is not right, the 30-day return window starts when the parcel arrives, not when you order.`,
+          },
+        ],
       });
     }
 
@@ -204,6 +224,12 @@ function buildJobs(rows: Row[]): Job[] {
         intro: `The ${color} versions of the Coach ${collection} we currently have, photographed as they are and priced in full.`,
         keyword: `coach ${collection.toLowerCase()} ${color}`,
         productIds: colorList.slice(0, 12).map((row) => row.id),
+        textBlocks: [
+          {
+            heading: `${titleCase(color)} ${collection} in stock`,
+            text: `This is the ${color} part of the ${collection} line: ${colorList.length} pieces available now, from ${money(cheapest(colorList).price)}. Coach shades can look similar in different light, so each listing carries its own photographs and the colourway name from the label.`,
+          },
+        ],
       });
     }
 
@@ -227,6 +253,12 @@ function buildJobs(rows: Row[]): Job[] {
         intro: `The ${size}-size Coach ${collection}. If you have been weighing the ${size} against the other sizes in the line, these are the exact units we can ship today.`,
         keyword: `coach ${collection.toLowerCase()} ${size}`,
         productIds: sizeList.slice(0, 12).map((row) => row.id),
+        textBlocks: [
+          {
+            heading: `The ${collection} ${size}, explained`,
+            text: `In the Coach ${collection} line, ${size} is the size marker printed in the model name. We have ${sizeList.length} versions in that size at the moment, priced from ${money(cheapest(sizeList).price)}. A ${size} in one Coach line does not measure the same as a ${size} in another, so the dimensions belong to the individual listing.`,
+          },
+        ],
       });
     }
   }
@@ -246,6 +278,16 @@ function buildJobs(rows: Row[]): Job[] {
       intro: `The whole range that lands under ${band} dollars, cheapest first. Prices move with the catalogue, so this list re-sorts itself.`,
       keyword: `coach bag under ${band}`,
       productIds: list.slice(0, 12).map((row) => row.id),
+      textBlocks: [
+        {
+          heading: `How this under-${band} list is built`,
+          text: `Everything on this page is currently priced at ${money(band)} or less. There are ${list.length} pieces in that range right now, ordered from the lowest price upward. The figures come straight from the catalogue, so a price drop can move a piece into this list without anyone editing the page.`,
+        },
+        {
+          heading: `What the price includes`,
+          text: `The price shown on each listing is the price you pay for the piece. Delivery is tracked and insured, and returns are open for 30 days from delivery. If a colourway sells out it drops off the list automatically.`,
+        },
+      ],
     });
   }
 
@@ -475,9 +517,15 @@ export async function runPseo() {
       where: { createdAt: { gte: startOfToday() } },
     });
     const budget = Math.max(0, env.maxNewPerDay - builtToday);
+    // Do NOT return when the new-page budget is exhausted: existing pages must
+    // still be refreshed or their prices and stock drift out of date forever.
+    // writePages handles a zero budget by creating nothing and refreshing
+    // existing rows, which is exactly what a no-new-page day needs.
     if (budget === 0) {
-      log.info("daily page budget exhausted", { builtToday, maxNewPerDay: env.maxNewPerDay });
-      return;
+      log.info("new-page budget exhausted — refreshing existing pages only", {
+        builtToday,
+        maxNewPerDay: env.maxNewPerDay,
+      });
     }
 
     const rows = (await db.product.findMany({
@@ -499,9 +547,12 @@ export async function runPseo() {
       return;
     }
 
-    // Money pages first (colour / collection / size / price band), then the
-    // question pages (guides / comparisons) with whatever budget is left.
-    const jobs = [...buildJobs(rows), ...buildExtraJobs(rows)];
+    // Guides/comparisons answer a question with unique copy, so they rank
+    // better than another thin grid. Give them first refusal on the daily
+    // budget; refreshing existing rows is independent of this ordering.
+    const moneyJobs = buildJobs(rows);
+    const extraJobs = buildExtraJobs(rows);
+    const jobs = [...extraJobs, ...moneyJobs];
     log.info("jobs built", { jobs: jobs.length, products: rows.length });
 
     await writePages(jobs, budget, log);
